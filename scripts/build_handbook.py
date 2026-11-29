@@ -53,6 +53,9 @@ def main():
   document=f'''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Indra by Origo Labs: the native agent workstation handbook."><title>{html.escape(p['title'])} · Indra</title><link rel="stylesheet" href="style.css"></head><body><header><a class="brand" href="index.html">◉ Indra <small>ORIGO LABS</small></a><a class="repo" href="{REPO}">Source & releases ↗</a></header><div class="layout"><aside><label for="search">Search the handbook</label><input id="search" type="search" placeholder="Projects, models, phone…"><div id="results" class="search-results" aria-live="polite"></div><nav aria-label="Handbook">{nav}</nav></aside><main><div class="eyebrow">INDRA / USER & DEVELOPER GUIDE</div>{content}<div class="next">{previous}{following}</div><footer>Indra · Origo Labs · 1.8.0-rc.1<br>Original upstream notices retained in the source.<br><a href="{REPO}/blob/main/{p['source'].relative_to(ROOT).as_posix()}">Edit this page</a> · <a href="{REPO}/blob/main/CONTRIBUTING.md">Contribute</a> · <a href="{REPO}/blob/main/LICENSE">License</a></footer></main></div><script src="search.js" defer></script></body></html>'''
   document=document.replace('</body>','<script src="hero.js" defer></script></body>')
   (OUT/(p['slug']+'.html')).write_text(document,encoding='utf-8')
+ # Keep the public product introduction separate from the handbook home.
+ landing=ROOT/'docs/landing/origo-labs.html'
+ if landing.exists():shutil.copyfile(landing,OUT/'origo-labs.html')
  print(json.dumps({'pages':len(pages),'output':str(OUT)}))
 
 if __name__=='__main__':main()

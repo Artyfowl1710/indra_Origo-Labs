@@ -2,10 +2,10 @@ name: Publish Indra handbook
 on:
   push:
     branches: [main]
-    paths: ['docs/handbook/**', 'docs/media/**', 'scripts/build_handbook.py', '.github/workflows/handbook.yml']
+    paths: ['docs/handbook/**', 'docs/media/**', 'docs/landing/**', 'scripts/build_handbook.py', '.github/workflows/handbook.yml']
   pull_request:
     branches: [main]
-    paths: ['docs/handbook/**', 'docs/media/**', 'scripts/build_handbook.py', '.github/workflows/handbook.yml']
+    paths: ['docs/handbook/**', 'docs/media/**', 'docs/landing/**', 'scripts/build_handbook.py', '.github/workflows/handbook.yml']
   workflow_dispatch:
 permissions:
   contents: read
