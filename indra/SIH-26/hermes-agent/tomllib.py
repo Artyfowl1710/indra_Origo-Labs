@@ -1,15 +1,25 @@
-"""Compatibility shim that does not shadow Python 3.11+ stdlib tomllib."""
+"""Expose the standard TOML parser, with a fallback for older Python."""
 import sys as _sys
+
 if _sys.version_info >= (3, 11):
-    import importlib.util as _util
     import sysconfig as _sysconfig
+    from importlib.machinery import PathFinder as _PathFinder
     from pathlib import Path as _Path
-    _root = _Path(_sysconfig.get_path("stdlib")) / "tomllib"
-    _spec = _util.spec_from_file_location("_origo_stdlib_tomllib", _root / "__init__.py", submodule_search_locations=[str(_root)])
-    _module = _util.module_from_spec(_spec)
-    _sys.modules[_spec.name] = _module
-    _spec.loader.exec_module(_module)
-    load, loads, TOMLDecodeError = _module.load, _module.loads, _module.TOMLDecodeError
+
+    _stdlib = _Path(_sysconfig.get_path("stdlib"))
+    _archive = _stdlib.parent / f"python{_sys.version_info.major}{_sys.version_info.minor}.zip"
+    _spec = _PathFinder.find_spec(__name__, [str(_stdlib), str(_archive)])
+    if _spec is None or _spec.loader is None:
+        raise ImportError("Could not locate the standard-library tomllib package")
+
+    # The standard parser imports sibling modules, including from the Windows zip.
+    __path__ = _spec.submodule_search_locations
+    __spec__ = _spec
+    __loader__ = _spec.loader
+    __package__ = _spec.parent
+    __file__ = _spec.origin
+    _spec.loader.exec_module(_sys.modules[__name__])
 else:
     from tomli import load, loads, TOMLDecodeError
+
 __all__ = ["load", "loads", "TOMLDecodeError"]
