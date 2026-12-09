@@ -35,13 +35,7 @@ html, body, #root { background: var(--indra-canvas); color: var(--indra-dark); }
 body, button, input, textarea, select { font-family: var(--theme-font-sans, system-ui); }
 ::selection { background: var(--indra-lime); color: var(--color-primary-foreground); }
 :focus-visible { outline: 2px solid var(--indra-dark); outline-offset: 3px; }
-@keyframes indra-ambient-drift {
-  0% { background-position: 0% 10%, 100% 80%; }
-  28% { background-position: 55% 0%, 20% 100%; }
-  62% { background-position: 100% 70%, 0% 15%; }
-  100% { background-position: 15% 100%, 85% 0%; }
-}
-.indra-app-shell { background-color: var(--indra-canvas) !important; background-image: radial-gradient(circle at 75% 12%, rgb(57 217 236 / .14), transparent 30%), radial-gradient(circle at 15% 65%, rgb(216 234 225 / .42), transparent 33%) !important; background-size: 135% 135%, 145% 145%; animation: indra-ambient-drift 36s ease-in-out infinite alternate; color: var(--indra-dark); }
+.indra-app-shell { background-color: var(--indra-canvas) !important; color: var(--indra-dark); }
 .indra-main-frame { padding-top: 108px; }
 .indra-content, [data-neu='true'].indra-content { background: transparent !important; color: var(--indra-dark) !important; padding: clamp(18px, 3vw, 48px) !important; }
 .indra-content > div { max-width: 1440px; margin-inline: auto; }
@@ -144,7 +138,14 @@ body, button, input, textarea, select { font-family: var(--theme-font-sans, syst
 .indra-content--chat:has(.indra-conversation) { padding: 0 !important; }
 .indra-content--chat:has(.indra-conversation) > div { max-width: none; margin-inline: 0; }
 .indra-content--chat:has(.indra-conversation) .indra-page-header { display: none; }
-.indra-conversation { gap: 0; min-height: 0; background: var(--indra-white); color: var(--indra-dark); }
+.indra-conversation {
+  --chat-inset: clamp(10px, 1.3vw, 20px);
+  gap: var(--chat-inset);
+  padding: var(--chat-inset);
+  min-height: 0;
+  background: transparent;
+  color: var(--indra-dark);
+}
 .indra-conversation > aside { width: 272px; padding: 22px 16px; border: 0; border-right: 1px solid var(--indra-border); border-radius: 0; background: #f5f5f4; }
 .indra-conversation > aside > button { color: var(--indra-dark); }
 .indra-conversation > aside > button:hover { background: #e9ece5; }
@@ -153,14 +154,18 @@ body, button, input, textarea, select { font-family: var(--theme-font-sans, syst
 .indra-conversation .indra-sidebar-toggle { display: grid; flex: none; place-items: center; width: 36px; height: 36px; border: 1px solid var(--indra-border); border-radius: 10px; background: var(--indra-white); color: var(--indra-dark); }
 .indra-conversation .indra-sidebar-collapsed .indra-sidebar-header { justify-content: center; }
 .indra-conversation .indra-model-button { max-width: min(280px, 48vw); }
-.indra-conversation > section { border: 0; border-radius: 0; background: var(--indra-white); }
+.indra-conversation > section {
+  border: 1px solid var(--indra-border);
+  border-radius: 24px;
+  background: color-mix(in srgb, var(--indra-white) 70%, transparent);
+}
 .indra-conversation > section > header { min-height: 76px; padding-inline: clamp(22px, 3vw, 52px); border-color: var(--indra-border); }
 .indra-conversation > section > header h1 { color: var(--indra-dark); font-size: 21px; font-weight: 800; letter-spacing: -.025em; }
 .indra-conversation > section > div[aria-live] { padding-block: 32px 24px; }
 .indra-conversation > section > div[aria-live] > div { max-width: 860px; gap: 24px; }
 .indra-conversation > section > div:last-child { max-width: 860px; padding-top: 12px; padding-bottom: 18px; background: var(--indra-white); }
 .indra-conversation > section > div:last-child > div:has(textarea) { border-color: #bac5bc; box-shadow: 0 5px 22px rgb(24 28 34 / .08); }
-.indra-conversation > section > div:last-child > div:has(textarea):focus-within { border-color: #25aebf; box-shadow: 0 0 0 3px rgb(57 217 236 / .2), 0 5px 22px rgb(24 28 34 / .08); }
+.indra-conversation > section > div:last-child > div:has(textarea):focus-within { border-color: var(--color-primary); box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-primary) 22%, transparent), 0 5px 22px rgb(24 28 34 / .08); }
 .indra-conversation > section > header p,
 .indra-conversation > section > div p,
 .indra-conversation > section > div.text-sm { color: var(--indra-muted); }
@@ -216,7 +221,7 @@ body, button, input, textarea, select { font-family: var(--theme-font-sans, syst
 .indra-conversation .indra-assistant-message :not(pre) > code { border-radius: 5px; background: #eef2eb; color: #324236; }
 .indra-conversation .indra-assistant-message a { color: #315c45; text-decoration-color: #7aa28a; }
 #root .indra-app-shell .indra-content--chat:has(.indra-conversation) { background: var(--indra-canvas) !important; }
-#root .indra-app-shell .indra-conversation.indra-conversation--welcome { background-color: var(--indra-canvas) !important; background-image: radial-gradient(circle at 75% 12%, rgb(57 217 236 / .14), transparent 30%), radial-gradient(circle at 15% 65%, rgb(216 234 225 / .42), transparent 33%) !important; background-size: 135% 135%, 145% 145%; animation: indra-ambient-drift 36s ease-in-out infinite alternate; }
+#root .indra-app-shell .indra-conversation.indra-conversation--welcome { background-color: var(--indra-canvas) !important; }
 
 /* --- INDRA Interactive Action & Approval Cards --- */
 .indra-action-card {
@@ -322,8 +327,8 @@ body, button, input, textarea, select { font-family: var(--theme-font-sans, syst
   border-color: #38bdf8;
 }
 @media (prefers-reduced-motion: reduce) { .indra-app-shell, #root .indra-app-shell .indra-conversation.indra-conversation--welcome { animation: none !important; } }
-.indra-conversation--welcome > aside { margin: 16px 0 16px 16px; height: calc(100% - 32px); border: 1px solid var(--indra-border); border-radius: 20px; background: color-mix(in srgb, var(--indra-white) calc(.92 * 100%), transparent); box-shadow: 0 12px 34px rgb(27 35 30 / .055); }
-.indra-conversation--welcome > section { background: transparent; }
+.indra-conversation--welcome > aside { border: 1px solid var(--indra-border); border-radius: 20px; background: color-mix(in srgb, var(--indra-white) calc(.92 * 100%), transparent); box-shadow: 0 12px 34px rgb(27 35 30 / .055); }
+
 .indra-conversation--welcome > section > header { display: none; }
 .indra-conversation--welcome > section > div[aria-live] { display: flex; align-items: center; padding: 24px; }
 .indra-conversation--welcome:not(:has(.indra-welcome)) > section > div[aria-live] { align-items: flex-start; }
@@ -332,15 +337,13 @@ body, button, input, textarea, select { font-family: var(--theme-font-sans, syst
 .indra-welcome-mark { display: grid; place-items: center; width: 52px; height: 52px; margin: 0 auto 18px; background: transparent; color: var(--indra-lime); font-size: 29px; font-weight: 900; }
 .indra-welcome h2 { margin: 0; color: var(--indra-dark); font-size: clamp(30px, 4vw, 44px); font-weight: 850; letter-spacing: -.045em; line-height: 1.1; }
 .indra-welcome > p { margin: 11px auto 0; color: var(--indra-muted) !important; font-size: 16px; line-height: 1.5; }
-.indra-welcome-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 15px; margin-top: clamp(28px, 5vh, 52px); text-align: left; }
-.indra-welcome-cards button { position: relative; display: flex; flex-direction: column; align-items: flex-start; min-height: 166px; padding: 20px; border: 1px solid var(--indra-border); border-radius: 17px; background: var(--indra-white); color: var(--indra-dark); text-align: left; box-shadow: 0 10px 26px rgb(24 28 34 / .045); transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease; }
-.indra-welcome-cards button:hover { transform: translateY(-3px); border-color: #a9b98a; box-shadow: 0 16px 32px rgb(24 28 34 / .09); }
+.indra-welcome-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 15px; margin-top: clamp(20px, 3.5vh, 36px); text-align: left; }
+.indra-welcome-cards button { position: relative; display: flex; flex-direction: column; align-items: flex-start; min-height: 146px; padding: clamp(14px, 1.5vw, 20px); border: 1px solid var(--indra-border); border-radius: 17px; background: var(--indra-white); color: var(--indra-dark); text-align: left; box-shadow: 0 10px 26px rgb(24 28 34 / .045); transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease; }
+.indra-welcome-cards button:hover { transform: translateY(-3px); border-color: var(--color-primary); box-shadow: 0 16px 32px rgb(24 28 34 / .09); }
 .indra-welcome-cards strong { margin-top: 16px; font-size: 16px; font-weight: 800; }
 .indra-welcome-cards button > span:not(.indra-welcome-card-icon) { max-width: 200px; margin-top: 3px; color: var(--indra-muted); font-size: 13px; line-height: 1.4; }
 .indra-welcome-card-icon { display: grid; place-items: center; width: 37px; height: 37px; border-radius: 11px; }
-.indra-welcome-card-icon--code { background: #e9f7d8; color: #48692d; }
-.indra-welcome-card-icon--files { background: #e6efff; color: #3165af; }
-.indra-welcome-card-icon--idea { background: #fff3d5; color: #a57117; }
+.indra-welcome-card-icon { background: var(--color-accent); color: var(--color-accent-foreground); }
 .indra-welcome-card-arrow { position: absolute; right: 18px; bottom: 18px; transform: rotate(45deg); color: var(--indra-muted); }
 .indra-welcome-prompts { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 9px; margin-top: 28px; }
 .indra-welcome-prompts > span { margin-right: 5px; color: var(--indra-muted); font-size: 13px; font-weight: 700; }
@@ -353,7 +356,7 @@ body, button, input, textarea, select { font-family: var(--theme-font-sans, syst
 .indra-conversation .indra-composer-tools { flex-wrap: wrap; gap: 9px; margin-bottom: 11px; padding: 8px; border: 1px solid var(--indra-border); border-radius: 15px; background: var(--indra-canvas); box-shadow: 0 7px 20px rgb(24 28 34 / .055); }
 .indra-conversation .indra-composer-tools .indra-chat-tool { border-color: var(--indra-border); background: var(--indra-white); }
 .indra-conversation .indra-composer-input { border-color: var(--indra-border); background: var(--indra-white); box-shadow: 0 12px 30px rgb(24 28 34 / .095); }
-.indra-conversation .indra-composer-input:focus-within { border-color: #25aebf; box-shadow: 0 0 0 3px rgb(57 217 236 / .18), 0 12px 30px rgb(24 28 34 / .095); }
+.indra-conversation .indra-composer-input:focus-within { border-color: var(--color-primary); box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-primary) 22%, transparent), 0 12px 30px rgb(24 28 34 / .095); }
 .indra-conversation .indra-chat-composer > p:last-child { color: var(--indra-muted); }
 .indra-working-indicator { display: flex; align-items: center; gap: 10px; width: fit-content; max-width: 100%; padding: 10px 14px; border: 1px solid var(--indra-border); border-radius: 13px; background: var(--indra-canvas); color: var(--indra-muted); font-size: 13px; font-weight: 650; box-shadow: 0 4px 14px rgb(24 28 34 / .04); }
 .indra-working-spinner { width: 15px; height: 15px; flex: none; border: 2px solid #d4dec8; border-top-color: #758c4f; border-radius: 50%; animation: indra-working-spin .8s linear infinite; }
@@ -580,9 +583,6 @@ html:not([data-theme-name='default']) {
 .indra-guide { background: var(--color-card) !important; color: var(--color-card-foreground); }
 html[data-theme-name='midnight'] { color-scheme: dark; }
 html[data-theme-name='default'] { color-scheme: light; }
-html[data-theme-name='midnight'] .indra-app-shell {
-  background-image: radial-gradient(circle at 80% 8%, rgb(87 222 236 / .08), transparent 36%), radial-gradient(circle at 12% 72%, rgb(187 164 255 / .07), transparent 40%) !important;
-}
 html[data-theme-name='midnight'] .indra-conversation .indra-reasoning { border-color: var(--indra-border); color: var(--indra-dark); }
 html[data-theme-name='midnight'] .indra-reasoning :is(summary, .indra-reasoning-step, .indra-reasoning-label, .indra-reasoning-text) { color: var(--indra-dark); }
 html[data-theme-name='midnight'] .indra-reasoning :is(.indra-reasoning-count, .indra-reasoning-rail) { color: var(--indra-muted); }
