@@ -244,6 +244,7 @@ class RAGSearchRequest(BaseModel):
     query: str = Field(min_length=1, max_length=1200)
     limit: int = Field(default=8, ge=1, le=12)
     include_context: bool = True
+    session_id: str = ""
 class RAGWorkspaceIndexRequest(BaseModel):
     max_files: int = Field(default=60, ge=1, le=100)
     max_total_bytes: int = Field(default=12_000_000, ge=100_000, le=20_000_000)
@@ -374,6 +375,34 @@ def _check_history(req: ChatRequest) -> None:
         if len(content or "") > 6000: raise HTTPException(422, "Each history message must be at most 6,000 characters.")
         total += len(content or "")
     if total > 24000: raise HTTPException(422, "Conversation history exceeds 24,000 characters. Start a new conversation.")
+
+
+def _hydrate_history(req: ChatRequest) -> list:
+    """Phase 4A: same-session resume after dashboard restart.
+
+    If the client sent no history but named a persisted conversation, hydrate
+    from state.db (store payload) instead of forcing a fresh session.
+    Foreign reasoning is stripped provider-neutrally on the way in.
+    """
+    if req.history:
+        return req.history
+    cid = req.conversation_id
+    if not cid or not re.fullmatch(r"[0-9a-f]{32}", cid):
+        return req.history
+    try:
+        conversation = store.get_conversation(cid) or {}
+        saved = conversation.get("messages") or []
+        rows = [r for r in saved if isinstance(r, dict) and r.get("role") in {"user", "assistant"}
+                and isinstance(r.get("content"), str) and r.get("content", "").strip()][-12:]
+        hist = [{"role": r["role"], "content": r["content"][:6000]} for r in rows]
+        try:
+            from app.session_sanitize import strip_foreign_reasoning
+            hist = strip_foreign_reasoning(hist)
+        except Exception:
+            pass
+        return hist
+    except Exception:
+        return req.history
 
 def _start_conversation_turn(req: ChatRequest) -> str | None:
     if not req.message.strip():
@@ -848,14 +877,32 @@ def rag_index_workspace(req: RAGWorkspaceIndexRequest):
 @app.post("/api/rag/search")
 def rag_search(req: RAGSearchRequest):
     try:
-        return rag_engine.search(req.query, req.limit, include_context=req.include_context)
+        return rag_engine.search(req.query, req.limit, include_context=req.include_context, session_id=req.session_id)
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
 
 @app.post("/api/rag/ask-context")
 def rag_ask_context(req: RAGSearchRequest):
     try:
-        return rag_engine.context_for_query(req.query, min(req.limit, 8))
+        return rag_engine.context_for_query(req.query, min(req.limit, 8), session_id=req.session_id)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+
+@app.get("/api/rag/acl")
+def rag_acl_list():
+    try:
+        return {"rules": rag_engine.acl_rules()}
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+
+class RACLRuleRequest(BaseModel):
+    path_prefix: str = Field(min_length=1, max_length=240)
+    tier: str = Field(pattern="^(read_allowed|execute_without_view|denied)$")
+
+@app.post("/api/rag/acl")
+def rag_acl_upsert(req: RACLRuleRequest):
+    try:
+        return rag_engine.acl_upsert(req.path_prefix, req.tier)
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
 
@@ -1053,7 +1100,7 @@ async def chat(req: ChatRequest):
             conversation_run_locks.release(conversation_id)
         raise HTTPException(429, "The harness is at its concurrent-run limit. Wait for a run to finish or cancel it.")
     try:
-        run = await agent.run(req.message, req.history, context=req.context, mode=req.mode,
+        run = await agent.run(req.message, _hydrate_history(req), context=req.context, mode=req.mode,
                               permission_requester=permission_broker.request,
                               attachment_context=prepared_attachments["text_context"],
                               image_attachments=prepared_attachments["images"],
@@ -1104,7 +1151,7 @@ async def chat_stream(req: ChatRequest, request: Request):
                 except (asyncio.QueueEmpty, asyncio.QueueFull): pass
     async def execute_run():
         try:
-            run = await agent.run(req.message, req.history, event_sink=sink, stream=True, context=req.context,
+            run = await agent.run(req.message, _hydrate_history(req), event_sink=sink, stream=True, context=req.context,
                                   mode=req.mode, permission_requester=permission_broker.request,
                                   attachment_context=prepared_attachments["text_context"],
                                   image_attachments=prepared_attachments["images"],

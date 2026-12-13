@@ -78,3 +78,8 @@ Thumbs.db
 !examples/recorded-run/outputs/**
 # Synthetic fixtures and examples must remain available to tests.
 !**/tests/fixtures/**
+
+# Phase 1-4C safety (secrets/state never committed)
+auth.json
+state.db
+*token*

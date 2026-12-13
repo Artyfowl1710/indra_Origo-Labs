@@ -2176,6 +2176,18 @@ def _iteration_summary_api_messages(agent, messages: list) -> list:
 
     # Compression/resume can orphan a tool result whose parent tool_call was summarized away.
     api_messages = agent._sanitize_api_messages(api_messages)
+    # Phase 4A: strip foreign reasoning on wire send (non-thinking target
+    # or switch/hydrate boundary) so A->B never replays signatures.
+    try:
+        from agent.session_sanitize import prepare_history_for_model as _p4a_prep
+        _p4a_sup = bool(agent._supports_reasoning_extra_body())
+        _p4a_bnd = bool(getattr(agent, "_p4a_boundary_pending", False))
+        if _p4a_bnd:
+            agent._p4a_boundary_pending = False
+        if not _p4a_sup or _p4a_bnd:
+            api_messages = _p4a_prep(api_messages, supports_reasoning=_p4a_sup, on_switch_or_hydrate=_p4a_bnd)
+    except Exception:
+        pass
     # Same send-path vision eviction as the main loop (#89296).
     from agent.context_compressor import evict_stale_outbound_tool_images
     evict_stale_outbound_tool_images(api_messages)

@@ -152,12 +152,14 @@ def _validate_frontmatter(content: str, *, new_skill: bool = False) -> Optional[
     if len(desc) > MAX_DESCRIPTION_LENGTH:
         return f"Description exceeds {MAX_DESCRIPTION_LENGTH} characters."
     if new_skill and len(desc.strip().strip("'\"")) > SKILL_PROMPT_DESC_LIMIT:
+        _n = len(desc.strip()); _over = _n - SKILL_PROMPT_DESC_LIMIT
         return (
-            f"Description is {len(desc.strip())} chars — new skills must fit the "
-            f"{SKILL_PROMPT_DESC_LIMIT}-char system-prompt budget (one sentence, trigger first, "
-            f"ends with a period). The skill index truncates longer descriptions to "
-            f"{SKILL_PROMPT_DESC_LIMIT - 3} chars + '...', destroying the routing signal. "
-            f"Move detail into the skill body.")
+            f"Description is {_n} chars (limit {SKILL_PROMPT_DESC_LIMIT}, over by {_over}) — "
+            f"new skills must fit the {SKILL_PROMPT_DESC_LIMIT}-char system-prompt budget "
+            f"(one sentence, trigger first, ends with a period). The skill index truncates "
+            f"longer descriptions to {SKILL_PROMPT_DESC_LIMIT - 3} chars + '...', destroying "
+            f"the routing signal. Received preview: {desc.strip()[:80]!r}. "
+            f"Move detail into the skill body. Fix: shorten to <={SKILL_PROMPT_DESC_LIMIT} chars.")
     if not content[end_match.end() + 3:].strip():
         return "SKILL.md must have content after the frontmatter (instructions, procedures, etc.)."
     return None

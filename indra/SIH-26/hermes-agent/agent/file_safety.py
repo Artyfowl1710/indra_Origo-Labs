@@ -214,6 +214,24 @@ _READ_DENIED_DIRS = (
 )
 
 
+def _is_trusted_workspace_source(resolved: Path) -> bool:
+    """True for app/, indra/SIH-26/hermes-agent/, tests/, docs/ under the repo root.
+
+    Only consulted AFTER credential/.env denies, so deny always wins.
+    Repo root = ancestors of this file (agent/ -> hermes-agent/ -> SIH-26/ ->
+    indra/ -> repo root); fail-closed (False) on any resolution error.
+    """
+    try:
+        repo_root = Path(__file__).resolve().parents[4]  # agent->hermes-agent->SIH-26->indra->repo root
+        for sub in ("app", "indra/SIH-26/hermes-agent", "tests", "docs"):
+            base = (repo_root / sub).resolve()
+            if resolved == base or _is_under(resolved, base):
+                return True
+    except Exception:
+        return False
+    return False
+
+
 def get_read_block_error(path: str) -> Optional[str]:
     """Return an error message when a read targets a denied Hermes path.
 
@@ -252,6 +270,11 @@ def get_read_block_error(path: str) -> Optional[str]:
                 "is a secret-bearing environment file and cannot be read to prevent credential "
                 "leakage. If you need to check the file structure, read .env.example instead." + _DID_SUFFIX
             )
+    # Phase 4A: trusted local workspace source trees may be read (deny wins
+    # above: credentials/.env/hub-cache already set reason). External paths
+    # keep full guarding.
+    if reason is None and _is_trusted_workspace_source(resolved):
+        return None
     return f"Access denied: {path} {reason}" if reason else None
 
 
