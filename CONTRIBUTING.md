@@ -20,16 +20,23 @@ Keep the product name Indra, by Origo Labs. Preserve upstream notices and compat
 
 ## Check the change
 
-From the repository root, using the environment created in the development guide, run the product checks below.
+From the repository root, use Python 3.13 and the pinned release dependencies used by CI. In a fresh virtual environment, install them and run the same checks as the `Product checks` workflow:
 
 ```powershell
+py -3.13 -m venv .indra-python
+.\.indra-python\Scripts\python.exe -m pip install -r requirements-release.lock.txt
 .\.indra-python\Scripts\python.exe -m compileall -q app scripts tests
 .\.indra-python\Scripts\python.exe -m unittest discover -s tests -v
 .\.indra-python\Scripts\python.exe scripts/validate_extensions.py
-node --check app/static/app.js
 node --test origo-desktop/product-paths.test.cjs
+node --check app/static/app.js
+.\.indra-python\Scripts\python.exe scripts/check_public_package.py
+.\.indra-python\Scripts\python.exe scripts/build_handbook.py
+Push-Location .\examples\recorded-run
+..\..\.indra-python\Scripts\python.exe verify_demo.py
+Pop-Location
 ```
 
-Run the relevant imported-framework or workbench tests when changing those areas. Documentation and release changes also have checks described in the [testing guide](docs/handbook/testing.md). The starter checkout example has intentional failing tests. Use `examples/recorded-run/` to verify the completed demo.
+The workflow runs on Windows; use a Windows environment for the closest local match. Run focused imported-framework or workbench tests when changing those areas, and consult the [testing guide](docs/handbook/testing.md) for documentation and release checks. The starter checkout example has intentional failing tests; do not treat those as product regressions.
 
-In the pull request, explain the problem, what changed, the checks you ran and their results. Describe any AI assistance and how you verified the submitted changes. Keep `.env` files, runtime profiles, signing keys, messaging sessions, model weights and personal documents out of the patch.
+In the pull request, explain the problem, the user-visible or compatibility impact, and the checks you ran with their results. Mark checks you could not run and why; never claim an unrun check passed. Update directly related documentation and tests, explain dependency or lockfile changes, and describe substantial AI assistance and how you verified it. Keep `.env` files, runtime profiles, signing keys, messaging sessions, model weights and personal documents out of the patch.
