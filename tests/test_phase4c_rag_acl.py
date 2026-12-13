@@ -64,8 +64,11 @@ class EngineACLTests(unittest.TestCase):
     def test_personal_temp_session_isolation(self):
         self._ingest("mine.md", "personal diaryalpha unique words session A only here", personal_session="sessA")
         self._ingest("theirs.md", "personal diarybeta unique words session B only here", personal_session="sessB")
+        self.assertEqual([row["filename"] for row in self.engine.list_documents(session_id="sessA")], ["mine.md"])
+        self.assertEqual(self.engine.list_documents(), [])
         ra = self.engine.search("diaryalpha", limit=8, session_id="sessA")
         self.assertTrue(any(x.get("filename") == "mine.md" for x in ra["results"]))
+        self.assertEqual(next(x for x in ra["results"] if x["filename"] == "mine.md")["personal_session"], "sessA")
         rb = self.engine.search("diaryalpha", limit=8, session_id="sessB")
         self.assertTrue(all(x.get("filename") != "mine.md" for x in rb["results"]))
         self.assertNotIn("diaryalpha", str(rb.get("results", [])))
@@ -102,6 +105,7 @@ class ACLApiTests(unittest.TestCase):
         lst = client.get("/api/rag/acl")
         self.assertEqual(lst.status_code, 200, lst.text)
         self.assertTrue(any(x["path_prefix"] == "docs/secret" for x in lst.json()["rules"]))
+        self.assertEqual(client.get("/api/rag/documents", params={"session_id": "../escape"}).status_code, 422)
         bad = client.post("/api/rag/acl", json={"path_prefix": "x", "tier": "bogus"})
         self.assertEqual(bad.status_code, 422)
 

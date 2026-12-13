@@ -108,7 +108,7 @@ REMOTE_LOGIN_HTML = """<!doctype html><html lang="en"><head><meta charset="utf-8
 
 class LocalSafetyMiddleware:
     """Defence in depth against DNS-rebinding/local browser calls; not authentication."""
-    def __init__(self, asgi_app): self.app = asgi_app
+    def __init__(self, app): self.app = app
     async def __call__(self, scope, receive, send):
         if scope["type"] != "http":
             await self.app(scope, receive, send); return
@@ -816,8 +816,12 @@ def rag_status():
     return rag_engine.status()
 
 @app.get("/api/rag/documents")
-def rag_documents(limit: int = Query(default=200, ge=1, le=500)):
-    return {"documents": rag_engine.list_documents(limit), "status": rag_engine.status()}
+def rag_documents(limit: int = Query(default=200, ge=1, le=500), session_id: str = Query(default="", max_length=128)):
+    try:
+        documents = rag_engine.list_documents(limit, session_id=session_id)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    return {"documents": documents, "status": rag_engine.status()}
 
 @app.post("/api/rag/ingest")
 def rag_ingest(req: RAGIngestRequest):

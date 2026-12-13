@@ -397,16 +397,26 @@ class RAGEngine:
             raise ValueError("File payload is not valid base64.") from exc
         return self.ingest_bytes(filename, mime_type, raw, tags=tags)
 
-    def list_documents(self, limit: int = 100) -> list[dict[str, Any]]:
+    def list_documents(self, limit: int = 100, *, session_id: str = "") -> list[dict[str, Any]]:
         self._rescan_documents()
         limit = max(1, min(int(limit), 500))
+        session = sanitize_session_id(session_id) if session_id else ""
+        rules = self.acl_rules()
         with self._connection() as conn:
-            rows = conn.execute("SELECT * FROM rag_documents ORDER BY updated_at DESC LIMIT ?", (limit,)).fetchall()
+            rows = conn.execute("SELECT * FROM rag_documents ORDER BY updated_at DESC").fetchall()
         output = []
         current_signature = self._embedding_signature(self.embedding_config())
         for row in rows:
             meta = json.loads(row["metadata_json"] or "{}")
-            output.append({"doc_id": row["doc_id"], "filename": row["filename"], "mime_type": row["mime_type"],
+            path = doc_source_path(row["metadata_json"])
+            owner = session_of(path)
+            if owner and session != owner:
+                continue
+            if not owner and rules and self._acl.tier_for(path, rules=rules) == "denied":
+                continue
+            if len(output) >= limit:
+                break
+            output.append({"personal_session": owner or "", "doc_id": row["doc_id"], "filename": row["filename"], "mime_type": row["mime_type"],
                 "size_bytes": row["size_bytes"], "content_hash": row["content_hash"], "created_at": row["created_at"],
                 "updated_at": row["updated_at"], "chunk_count": row["chunk_count"],
                 "embedding_indexed": bool(current_signature and row["embedding_signature"] == current_signature),
@@ -670,6 +680,7 @@ class RAGEngine:
             _text_sha = _hl.sha256(str(row["text"]).encode()).hexdigest()[:16]
             results.append({"citation_id": citation, "doc_id": row["doc_id"], "chunk_id": row["chunk_id"],
                 "filename": row["filename"], "chunk_index": idx, "start_char": row["start_char"], "end_char": row["end_char"],
+                "personal_session": _owner or "",
                 "source": meta.get("source", "upload"), "page": self._page_from_chunk(str(row["text"])),
                 "score": round(max(0.0, min(1.0, rerank)), 4), "rerank_score": round(max(0.0, min(1.0, rerank)), 4),
                 "fusion_score": round(rrf, 7), "lexical_rank": lexical_rank.get(row["chunk_id"]),

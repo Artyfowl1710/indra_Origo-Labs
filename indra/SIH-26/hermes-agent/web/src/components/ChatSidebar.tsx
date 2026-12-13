@@ -30,7 +30,6 @@ import { Badge } from "@nous-research/ui/ui/components/badge";
 import { Card } from "@nous-research/ui/ui/components/card";
 
 import { ModelPickerDialog } from "@/components/ModelPickerDialog";
-import { ModelReloadConfirm } from "@/components/ModelReloadConfirm";
 import { ReasoningPicker } from "@/components/ReasoningPicker";
 import { GatewayClient, type ConnectionState } from "@/lib/gatewayClient";
 import { api, buildWsUrl } from "@/lib/api";
@@ -88,6 +87,7 @@ const STATE_TONE: Record<
 
 interface ChatSidebarProps {
   channel: string;
+  onSwitchModel?: (model: string, provider: string) => void;
   /** Chat profile from the dashboard switcher / URL scope. */
   profile?: string;
   className?: string;
@@ -115,6 +115,7 @@ export function ChatSidebar({
   channel,
   profile,
   className,
+  onSwitchModel,
   onDashboardNewSessionRequest,
   onSessionTitleChange,
   onSelectArtifact,
@@ -153,9 +154,6 @@ export function ChatSidebar({
   const [modelNotice, setModelNotice] = useState<string | null>(null);
   // Short name of a just-saved model awaiting confirm to reload (a fresh chat
   // session is how the running chat adopts it; we confirm before discarding it).
-  const [pendingReloadModel, setPendingReloadModel] = useState<string | null>(
-    null,
-  );
 
   const refreshEffectiveModel = useCallback(() => {
     void api
@@ -409,6 +407,9 @@ export function ChatSidebar({
 
         const { type, payload } = frame.params;
 
+        if (type === "session.info" && payload && typeof payload === "object" && "model" in payload && typeof payload.model === "string") {
+          setLiveModel(payload.model);
+        }
         if (type === "session.info" || type === "session.title") {
           const title = titleFromSessionInfoPayload(payload);
           if (title !== undefined) {
@@ -443,13 +444,13 @@ export function ChatSidebar({
   const reconnect = useCallback(() => {
     setError(null);
     setModelNotice(null);
-    setPendingReloadModel(null);
     setVersion((v) => v + 1);
   }, []);
 
   // The picker writes config.yaml over REST and reloads — it doesn't ride the
   // sidecar gateway session, so it's available whenever the sidebar is mounted.
-  const modelName = effectiveModel || info.model || "—";
+  const [liveModel, setLiveModel] = useState("");
+  const modelName = liveModel || effectiveModel || info.model || "—";
   const modelLabel = modelName.split("/").slice(-1)[0] ?? "—";
   const banner = error ?? info.credential_warning ?? null;
 
@@ -542,49 +543,17 @@ export function ChatSidebar({
 
       {modelOpen && (
         <ModelPickerDialog
-          // Same path the Models page uses (REST /api/model/set), not the
-          // sidecar config.set RPC, which didn't reliably land in the
-          // config.yaml the agent boots from. Always persisted (alwaysGlobal).
           loader={options => api.getModelOptions({profile, refresh: options?.refresh})}
-          alwaysGlobal
-          onApply={async ({ provider, model, confirmExpensiveModel }) => {
-            setModelNotice(null);
-            setPendingReloadModel(null);
-            const result = await api.setModelAssignment(
-              {
-                confirm_expensive_model: confirmExpensiveModel,
-                scope: "main",
-                provider,
-                model,
-              },
-              profile,
-            );
-            // confirm_required => the dialog shows the expensive-model prompt
-            // and calls back; don't announce until the user confirms.
-            if (!result.confirm_required) {
-              refreshEffectiveModel();
-              // Ask before reloading: applying the model starts a fresh chat.
-              setPendingReloadModel(model.split("/").slice(-1)[0]);
-            }
-            return result;
+          confirmInChat
+          onApply={({ model, provider }) => {
+            if (!onSwitchModel) throw new Error("The chat is disconnected.");
+            onSwitchModel(model, provider);
           }}
-          onClose={() => {
-            setModelOpen(false);
-            refreshEffectiveModel();
-          }}
+          onClose={() => setModelOpen(false)}
         />
       )}
 
-      <ModelReloadConfirm
-        model={pendingReloadModel}
-        onCancel={() => {
-          const m = pendingReloadModel;
-          setPendingReloadModel(null);
-          setModelNotice(
-            `Model set to ${m}. Run /new or refresh the page to apply it to this chat.`,
-          );
-        }}
-      />
+
     </aside>
   );
 }

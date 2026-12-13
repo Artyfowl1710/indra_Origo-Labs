@@ -1,3 +1,4 @@
+import { ModelReloadConfirm } from "@/components/ModelReloadConfirm";
 import { Button } from "@nous-research/ui/ui/components/button";
 import { Checkbox } from "@nous-research/ui/ui/components/checkbox";
 import { ListItem } from "@nous-research/ui/ui/components/list-item";
@@ -92,6 +93,7 @@ interface Props {
   title?: string;
   /** If true, hides "Persist globally" checkbox — always saves to config.yaml. */
   alwaysGlobal?: boolean;
+  confirmInChat?: boolean;
 }
 
 export function ModelPickerDialog(props: Props) {
@@ -105,6 +107,7 @@ export function ModelPickerDialog(props: Props) {
     title = "Switch Model",
     alwaysGlobal = false,
   } = props;
+  const [confirmChat, setConfirmChat] = useState(false);
   const standalone = !!loader && !!onApply;
 
   const [providers, setProviders] = useState<ModelOptionProvider[]>([]);
@@ -349,7 +352,8 @@ export function ModelPickerDialog(props: Props) {
 
   const confirm = () => {
     if (!canConfirm) return;
-    void applySelection();
+    if (props.confirmInChat) setConfirmChat(true);
+    else void applySelection();
   };
 
   // Portal to document.body: the main dashboard column in App.tsx is
@@ -487,6 +491,9 @@ export function ModelPickerDialog(props: Props) {
           </div>
         </footer>
       </div>
+      <ModelReloadConfirm model={confirmChat ? selectedModel : null}
+        onCancel={() => setConfirmChat(false)}
+        onConfirm={() => { setConfirmChat(false); void applySelection(); }} />
       <ConfirmDialog
         open={!!pendingConfirm}
         title="Expensive Model Warning"

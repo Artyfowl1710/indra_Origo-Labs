@@ -127,6 +127,37 @@
     return data;
   }
 
+  async function loadAcl() {
+    const list = $('#acl-rules');
+    const status = $('#acl-status');
+    list.replaceChildren();
+    status.textContent = 'Loading rules...';
+    try {
+      const { rules } = await api('/api/rag/acl');
+      list.replaceChildren(...rules.map(rule => {
+        const item = document.createElement('li');
+        item.textContent = rule.path_prefix + ' - ' + rule.tier;
+        return item;
+      }));
+      status.textContent = rules.length ? '' : 'No rules configured.';
+    } catch (error) {
+      status.textContent = error instanceof TypeError ? 'RAG service offline' : error.message;
+    }
+  }
+
+  $('#acl-form').addEventListener('submit', async event => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const button = form.querySelector('button');
+    button.disabled = true;
+    try {
+      await api('/api/rag/acl', { method: 'POST', body: JSON.stringify(Object.fromEntries(new FormData(form))) });
+      await loadAcl();
+    } catch (error) {
+      $('#acl-status').textContent = error instanceof TypeError ? 'RAG service offline' : error.message;
+    } finally { button.disabled = false; }
+  });
+
   function showPanel(name) {
     if (!['chat','files','knowledge','approvals','runs','extensions','permissions','diagnostics'].includes(name)) return;
     uiState.dispatch({ type: 'PANEL_SET', panel: name });
@@ -149,7 +180,7 @@
     if (name === 'approvals') loadActions();
     if (name === 'runs') { loadRuns(); loadMetrics(); loadFeedbackSummary(); }
     if (name === 'extensions') loadExtensions();
-    if (name === 'permissions') loadPermissions();
+    if (name === 'permissions') { loadPermissions(); loadAcl(); }
     if (name === 'diagnostics') { loadDiagnostics(); refreshCapsules(); refreshProofLedger(); }
   }
   $$('.nav').forEach((button) => button.addEventListener('click', () => showPanel(button.dataset.panel)));
@@ -280,6 +311,21 @@
   }
 
   function setCurrentConversation(id) {
+    if (id !== uiState.get().conversationId) {
+      uiState.beginRequest('ragLoad');
+      uiState.dispatch({ type: 'KNOWLEDGE_PATCH', patch: { documents: [] } });
+      renderRagDocuments([]);
+      uiState.beginRequest('ragSearch');
+      uiState.beginRequest('ragAsk');
+      uiState.dispatch({ type: 'KNOWLEDGE_PATCH', patch: { results: null, loading: false } });
+      uiState.dispatch({ type: 'PREPARED_CONTEXT_SET', value: '' });
+      $('#rag-results').replaceChildren();
+      $('#rag-results-summary').textContent = '';
+      $('#rag-ask-copilot').disabled = true;
+      $('#rag-search-button').disabled = false;
+      $('#rag-search-button').textContent = 'Search';
+      $('#context-attachment-indicator').hidden = true;
+    }
     uiState.dispatch({ type: 'CONVERSATION_SET', id: id || null });
   }
 
@@ -471,11 +517,11 @@ ${row.workspace}`);
         await loadFiles();
       }
       showConversation(row);
+      toast('Resumed session');
       sessionsReady = true;
     } catch (error) {
       if (options.initial) {
-        setCurrentConversation(null);
-        await createConversation({ render: true });
+        throw error;
       } else toast(error.message);
     }
   }
@@ -714,7 +760,7 @@ ${row.workspace}`);
       $('#usecontext').textContent = 'Use in next chat';
       $('#context-attachment-indicator').hidden = true;
       const mode = $('#agent-mode')?.value === 'plan' ? 'plan' : 'build';
-      const run = await streamChat({ message: text, attachments: requestAttachments, mode, history, conversation_id: uiState.get().conversationId, ...(contextForTurn ? { context: contextForTurn } : {}), ...(uiState.get().selectedSkills.length ? { skills: uiState.get().selectedSkills } : {}) }, bubble, controller.signal);
+      const run = await streamChat({ message: text, attachments: requestAttachments, mode, history: [], conversation_id: uiState.get().conversationId, ...(contextForTurn ? { context: contextForTurn } : {}), ...(uiState.get().selectedSkills.length ? { skills: uiState.get().selectedSkills } : {}) }, bubble, controller.signal);
       setMessage(bubble, run.answer || 'The run returned no answer.',
         `${run.mode === 'plan' ? 'Plan' : 'Build'} mode · ${run.profile || 'balanced'} profile · ${run.tool_calls ?? 0} tool calls · ${Math.round(run.duration_ms || 0)} ms · ${run.status || 'finished'}${run.context_attached ? ` · workspace context ${Number(run.context_chars || 0).toLocaleString()} chars` : ''}${uiState.get().selectedSkills.length ? ` · skills ${uiState.get().selectedSkills.join(', ')}` : ''}`);
       if (run.run_id && uiState.get().conversationId) {
@@ -1871,7 +1917,7 @@ ${data.summary}`;
     const token = uiState.beginRequest('ragLoad');
     uiState.dispatch({ type: 'KNOWLEDGE_PATCH', patch: { loading: true } });
     try {
-      const [status, documents] = await Promise.all([api('/api/rag/status'), api('/api/rag/documents?limit=200')]);
+      const [status, documents] = await Promise.all([api('/api/rag/status'), api('/api/rag/documents?limit=200&session_id=' + encodeURIComponent(uiState.get().conversationId || ''))]);
       if (!uiState.requestIsCurrent('ragLoad', token)) return;
       uiState.dispatch({ type: 'KNOWLEDGE_PATCH', patch: { status, documents: documents.documents || [], loading: false } });
       renderRagStatus(status); renderRagDocuments(documents.documents || []);
@@ -1884,7 +1930,7 @@ ${data.summary}`;
   }
   function renderRagResults(result) {
     const host = $('#rag-results'); host.replaceChildren();
-    const rows = result?.results || [];
+    const rows = (result?.results || []).filter(row => row.acl_tier !== 'denied' && (!row.personal_session || row.personal_session === uiState.get().conversationId));
     $('#rag-results-summary').textContent = rows.length
       ? `${rows.length} source passage${rows.length === 1 ? '' : 's'} · ${result.confidence || 'unrated'} confidence · ${result.retrieval_mode || 'lexical'} retrieval. Treat low-confidence matches as leads, not answers.`
       : 'No matching evidence. Add documents or try more distinctive terms.';
@@ -1904,8 +1950,12 @@ ${data.summary}`;
       const loc = document.createElement('small'); loc.textContent = `Chunk ${Number(row.chunk_index || 0) + 1}${row.page ? ` · Page ${row.page}` : ''} · ${row.source?.startsWith('workspace:') ? row.source.slice(10) : row.source || 'local upload'}`;
       name.append(file, loc);
       const score = document.createElement('span'); score.className = 'rag-score'; score.textContent = `${Math.round(Number(row.score || 0) * 100)}% signal`;
-      head.append(ref, name, score);
-      const passage = document.createElement('pre'); passage.className = 'rag-passage'; passage.textContent = row.text || '';
+      const tier = document.createElement('span'); tier.className = 'rag-score';
+      tier.textContent = row.acl_tier;
+      if (row.personal_session) loc.append(' / Session ' + row.personal_session);
+      if (row.text_sha256_16) loc.append(' / SHA256 ' + row.text_sha256_16);
+      head.append(ref, name, tier, score);
+      const passage = document.createElement('pre'); passage.className = 'rag-passage'; passage.textContent = row.acl_tier === 'read_allowed' ? row.text || '' : 'Content hidden by execute-without-view policy';
       const foot = document.createElement('div'); foot.className = 'rag-result-foot';
       const evidence = document.createElement('small'); evidence.textContent = `${Math.round(Number(row.term_coverage || 0) * 100)}% query-term coverage${row.phrase_match ? ' · exact phrase' : ''}${row.semantic_rank ? ` · semantic rank ${row.semantic_rank}` : ''}`;
       const copy = document.createElement('button'); copy.type = 'button'; copy.className = 'rag-copy-cite'; copy.textContent = `Copy [${row.citation_id}]`;
@@ -1928,7 +1978,7 @@ ${data.summary}`;
     $('#rag-ask-copilot').disabled = true; $('#rag-results').replaceChildren();
     $('#rag-results-summary').textContent = 'Searching the local index and reranking candidate passages…';
     try {
-      const result = await api('/api/rag/search', { method: 'POST', body: JSON.stringify({ query, limit, include_context: true }) });
+      const result = await api('/api/rag/search', { method: 'POST', body: JSON.stringify({ query, limit, include_context: true, session_id: uiState.get().conversationId || '' }) });
       if (!uiState.requestIsCurrent('ragSearch', token)) return;
       if ($('#rag-query').value.trim() !== query) {
         uiState.dispatch({ type: 'KNOWLEDGE_PATCH', patch: { results: null, loading: false } });
@@ -2007,7 +2057,7 @@ ${data.summary}`;
     const button = $('#rag-ask-copilot'); button.disabled = true; button.textContent = 'Packing evidence…';
     const token = uiState.beginRequest('ragAsk');
     try {
-      const pack = await api('/api/rag/ask-context', { method: 'POST', body: JSON.stringify({ query, limit: stored.limit || 8, include_context: true }) });
+      const pack = await api('/api/rag/ask-context', { method: 'POST', body: JSON.stringify({ query, limit: stored.limit || 8, include_context: true, session_id: uiState.get().conversationId || '' }) });
       if (!uiState.requestIsCurrent('ragAsk', token)) return;
       if ($('#rag-query').value.trim() !== query || uiState.get().knowledge.results?.query !== query) {
         toast('The query changed while evidence was being prepared. Search again before attaching it.');

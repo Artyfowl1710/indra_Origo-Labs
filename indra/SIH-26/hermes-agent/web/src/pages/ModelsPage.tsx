@@ -45,7 +45,6 @@ import {UsageCoverage} from "@/components/UsageCoverage";
 import {recordedTotal} from "@/lib/recorded-usage";
 import {useProfileScope} from "@/contexts/useProfileScope";
 import { ModelPickerDialog } from "@/components/ModelPickerDialog";
-import { ModelReloadConfirm } from "@/components/ModelReloadConfirm";
 
 const PERIODS = [
   { label: "7d", days: 7 },
@@ -946,9 +945,6 @@ function ModelSettingsPanel({
   const [moaModalOpen, setMoaModalOpen] = useState(false);
   const [moa, setMoa] = useState<MoaConfigResponse | null>(null);
   const [picker, setPicker] = useState<PickerTarget | null>(null);
-  const [pendingReloadModel, setPendingReloadModel] = useState<string | null>(
-    null,
-  );
 
   const mainProv = aux?.main.provider ?? "";
   const mainModel = aux?.main.model ?? "";
@@ -1078,7 +1074,7 @@ function ModelSettingsPanel({
             key={`picker-${refreshKey}`}
             loader={api.getModelOptions}
             alwaysGlobal
-            title="Set Main Model"
+            title="Set default model for future chats"
             onApply={async ({ provider, model, confirmExpensiveModel }) => {
               const result = await applyAssignment({
                 confirmExpensiveModel,
@@ -1087,9 +1083,6 @@ function ModelSettingsPanel({
                 provider,
                 model,
               });
-              if (!result.confirm_required) {
-                setPendingReloadModel(model.split("/").slice(-1)[0]);
-              }
               return result;
             }}
             onClose={() => setPicker(null)}
@@ -1105,10 +1098,7 @@ function ModelSettingsPanel({
           />
         )}
 
-        <ModelReloadConfirm
-          model={pendingReloadModel}
-          onCancel={() => setPendingReloadModel(null)}
-        />
+
         {moaModalOpen && moa && (
           <MoaModelsModal
             config={moa}

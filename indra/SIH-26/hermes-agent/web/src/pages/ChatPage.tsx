@@ -490,6 +490,20 @@ export default function ChatPage({ isActive = true }: { isActive?: boolean }) {
     return () => setEnd(null);
   }, [isActive, narrow, mobilePanelOpen, modelToolsLabel, setEnd]);
 
+  const switchPtyModel = (model: string, provider: string) => {
+    const socket = wsRef.current;
+    if (socket?.readyState !== WebSocket.OPEN || shouldBlockPtyInput(ptyStateRef.current)) {
+      throw new Error("Reconnect the terminal before switching models.");
+    }
+    if (![model, provider].every(value => /^[a-zA-Z0-9][a-zA-Z0-9._:/@+-]*$/.test(value))) {
+      throw new Error("This model identifier cannot be sent to the terminal.");
+    }
+    socket.send(`/model ${model} --provider ${provider}`);
+    window.setTimeout(() => {
+      if (socket === wsRef.current && socket.readyState === WebSocket.OPEN) socket.send("\r");
+    }, 100);
+  };
+
   const handleCopyLast = () => {
     const ws = wsRef.current;
     if (!ws || ws.readyState !== WebSocket.OPEN) return;
@@ -1797,7 +1811,7 @@ export default function ChatPage({ isActive = true }: { isActive?: boolean }) {
             )}
           >
             <div className="border-b border-current/10 px-1 py-2">
-              <ChatSidebar
+              <ChatSidebar onSwitchModel={switchPtyModel}
                 channel={channel}
                 profile={scopedProfile}
                 onDashboardNewSessionRequest={startFreshDashboardChat}
@@ -1998,7 +2012,7 @@ export default function ChatPage({ isActive = true }: { isActive?: boolean }) {
             </div>
             {/* Model picker — keeps the rail thin. */}
             <div className="shrink-0">
-              <ChatSidebar
+              <ChatSidebar onSwitchModel={switchPtyModel}
                 channel={channel}
                 profile={scopedProfile}
                 onDashboardNewSessionRequest={startFreshDashboardChat}
