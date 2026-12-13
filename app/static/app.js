@@ -312,6 +312,7 @@
 
   function setCurrentConversation(id) {
     if (id !== uiState.get().conversationId) {
+      resumeHistory = false;
       uiState.beginRequest('ragLoad');
       uiState.dispatch({ type: 'KNOWLEDGE_PATCH', patch: { documents: [] } });
       renderRagDocuments([]);
@@ -328,6 +329,8 @@
     }
     uiState.dispatch({ type: 'CONVERSATION_SET', id: id || null });
   }
+
+  let resumeHistory = false;
 
   function historyFromMessages(messages) {
     history = (messages || []).slice(-12).map((item) => ({
@@ -451,6 +454,7 @@
   function showConversation(row) {
     setCurrentConversation(row.conversation_id);
     historyFromMessages(row.messages || []);
+    resumeHistory = true;
     const container = $('#conversation');
     container.replaceChildren();
     const messages = row.messages || [];
@@ -760,7 +764,7 @@ ${row.workspace}`);
       $('#usecontext').textContent = 'Use in next chat';
       $('#context-attachment-indicator').hidden = true;
       const mode = $('#agent-mode')?.value === 'plan' ? 'plan' : 'build';
-      const run = await streamChat({ message: text, attachments: requestAttachments, mode, history: [], conversation_id: uiState.get().conversationId, ...(contextForTurn ? { context: contextForTurn } : {}), ...(uiState.get().selectedSkills.length ? { skills: uiState.get().selectedSkills } : {}) }, bubble, controller.signal);
+      const run = await streamChat({ message: text, attachments: requestAttachments, mode, history: resumeHistory ? [] : history, conversation_id: uiState.get().conversationId, ...(contextForTurn ? { context: contextForTurn } : {}), ...(uiState.get().selectedSkills.length ? { skills: uiState.get().selectedSkills } : {}) }, bubble, controller.signal);
       setMessage(bubble, run.answer || 'The run returned no answer.',
         `${run.mode === 'plan' ? 'Plan' : 'Build'} mode · ${run.profile || 'balanced'} profile · ${run.tool_calls ?? 0} tool calls · ${Math.round(run.duration_ms || 0)} ms · ${run.status || 'finished'}${run.context_attached ? ` · workspace context ${Number(run.context_chars || 0).toLocaleString()} chars` : ''}${uiState.get().selectedSkills.length ? ` · skills ${uiState.get().selectedSkills.join(', ')}` : ''}`);
       if (run.run_id && uiState.get().conversationId) {
@@ -768,6 +772,7 @@ ${row.workspace}`);
         renderRunFeedback(bubble, run.run_id, uiState.get().conversationId);
         refreshVisibleFeedback();
       }
+      resumeHistory = false;
       trimmedHistory(text, run.answer || '');
       speakResponse(run.answer || '');
       clearAttachments();

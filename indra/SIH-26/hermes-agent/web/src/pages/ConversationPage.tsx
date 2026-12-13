@@ -1,3 +1,4 @@
+import { registerChatModelSwitch } from "@/lib/active-chat-model";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
 import { ArrowUp, Brain, Check, ChevronDown, ChevronLeft, ChevronRight, CircleCheck, Code2, Eye, FileCode, FileSpreadsheet, FileText, Headphones, HelpCircle, Lightbulb, Mic, MicOff, MessageSquarePlus, Paperclip, Presentation, Send, Settings, ShieldAlert, Sparkles, Square, Terminal, Wrench, X } from "lucide-react";
@@ -526,6 +527,15 @@ export default function ConversationPage({ isActive = true }: { isActive?: boole
     if (sessionRef.current === id && !result.confirm_required && !result.deferred) setCurrentModel(result.value || model);
     return result;
   }, []);
+
+  useEffect(() => {
+    if (!ready) return;
+    const expected = sessionRef.current;
+    return registerChatModelSwitch(scopedProfile || "", selection => {
+      if (!expected || sessionRef.current !== expected) throw new Error("The active chat changed.");
+      return applyModel(selection);
+    });
+  }, [applyModel, ready, scopedProfile]);
 
   const send = useCallback(async () => {
     const text = draft.trim();

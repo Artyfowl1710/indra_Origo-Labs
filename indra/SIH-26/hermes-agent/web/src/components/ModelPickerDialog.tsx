@@ -439,6 +439,7 @@ export function ModelPickerDialog(props: Props) {
             onSelect={setSelectedModel}
             onConfirm={(m) => {
               setSelectedModel(m);
+              if (props.confirmInChat) { setConfirmChat(true); return; }
               void applySelection(false, {
                 provider: selectedProvider?.slug ?? "",
                 model: m,
@@ -450,7 +451,7 @@ export function ModelPickerDialog(props: Props) {
         </div>
 
         <footer className="border-t border-border p-3 flex items-center justify-between gap-3 flex-wrap">
-          {alwaysGlobal ? (
+          {props.confirmInChat ? <span className="text-xs text-muted-foreground">Applies to this conversation.</span> : alwaysGlobal ? (
             <span className="text-xs text-muted-foreground">
               Saves to config.yaml — applies to new sessions.
             </span>

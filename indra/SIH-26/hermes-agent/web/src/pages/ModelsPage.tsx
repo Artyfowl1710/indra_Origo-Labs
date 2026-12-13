@@ -1,3 +1,4 @@
+import { activeChatModelSwitch } from "@/lib/active-chat-model";
 import { useCallback, useEffect, useLayoutEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import {
@@ -941,6 +942,8 @@ function ModelSettingsPanel({
   refreshKey: number;
   onSaved(): void;
 }) {
+  const { profile } = useProfileScope();
+  const chatSwitch = activeChatModelSwitch(profile || "");
   const [auxModalOpen, setAuxModalOpen] = useState(false);
   const [moaModalOpen, setMoaModalOpen] = useState(false);
   const [moa, setMoa] = useState<MoaConfigResponse | null>(null);
@@ -1073,9 +1076,11 @@ function ModelSettingsPanel({
           <ModelPickerDialog
             key={`picker-${refreshKey}`}
             loader={api.getModelOptions}
-            alwaysGlobal
-            title="Set default model for future chats"
+            alwaysGlobal={!chatSwitch}
+            confirmInChat={!!chatSwitch}
+            title={chatSwitch ? "Switch chat model" : "Set default model for future chats"}
             onApply={async ({ provider, model, confirmExpensiveModel }) => {
+              if (chatSwitch) return chatSwitch({ provider, model, confirmExpensiveModel });
               const result = await applyAssignment({
                 confirmExpensiveModel,
                 scope: "main",
