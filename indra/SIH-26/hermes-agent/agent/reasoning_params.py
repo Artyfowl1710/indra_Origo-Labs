@@ -49,7 +49,15 @@ class ReasoningParamsMixin:
 
     def _supports_reasoning_extra_body(self) -> bool:
         """True when reasoning extra_body is safe to send: OpenRouter forwards unknown extra_body upstream and
-        some routes 400 on ``reasoning``, so gate to known reasoning-capable families and direct Nous Portal."""
+        some routes 400 on ``reasoning``, so gate to known reasoning-capable families and direct Nous Portal.
+
+        Phase 4A: capability is DEFAULT-FALSE. Only an explicit probe/catalog
+        hit below may enable it; unknown/local routes stay False so non-thinking
+        models (cloud or Ollama) never receive reasoning params."""
+        # Explicit capability override (per-model config) wins both ways.
+        _caps = getattr(self, "runtime_capabilities", None)
+        if isinstance(_caps, dict) and "supports_reasoning" in _caps:
+            return bool(_caps.get("supports_reasoning"))
         url = self._base_url_lower
         if base_url_host_matches(url, "nousresearch.com") or base_url_host_matches(url, "ai-gateway.vercel.sh"):
             return True

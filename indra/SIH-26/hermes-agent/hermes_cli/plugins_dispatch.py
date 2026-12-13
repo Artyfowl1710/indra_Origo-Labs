@@ -186,10 +186,14 @@ class PluginDispatchMixin:
                 if use_timeout:
                     ret = self._run_hook_callback_bounded(hook_name, cb, kwargs, timeout)
                     if ret is _HOOK_SKIPPED:
-                        if fail_closed:  # policy hook: fail closed with a block directive
-                            results.append({"action": "block", "message": (
-                                _PRE_TOOL_CALL_TIMEOUT_BLOCK_MESSAGE if hook_name == "pre_tool_call"
-                                else "Model request policy timed out or is still running")})
+                        if fail_closed and hook_name == "pre_model_request":
+                            # Phase-2: sibling/suppression skips must not false-block;
+                            # re-run the fast read-only check inline on this thread.
+                            ret = self._invoke_hook_callback(cb, kwargs)
+                            if ret is not None:
+                                results.append(ret)
+                        elif fail_closed:
+                            results.append({"action": "block", "message": _PRE_TOOL_CALL_TIMEOUT_BLOCK_MESSAGE})
                         continue
                 else:
                     ret = self._invoke_hook_callback(cb, kwargs)
@@ -217,7 +221,18 @@ class PluginDispatchMixin:
         with self._hook_timeout_lock:
             suppressed_until = self._hook_timeout_suppressed_until.get(callback_key)
             running = callback_key in self._hook_running_callbacks
-            if (suppressed_until is not None and suppressed_until > time.monotonic()) or running:
+            if suppressed_until is not None and suppressed_until > time.monotonic():
+                # Phase-2: policy hooks (pre_model_request) are fast/read-only;
+                # a stale suppression from a sibling timeout must not cascade.
+                # Clear and fall through to a real bounded run.
+                if hook_name in _HOOK_TIMEOUT_FAIL_CLOSED_HOOKS:
+                    self._hook_timeout_suppressed_until.pop(callback_key, None)
+                else:
+                    logger.warning(
+                        "Hook '%s' callback %s skipped after previous "
+                        "timeout or while still running", hook_name, callback_name)
+                    return _HOOK_SKIPPED
+            elif running and hook_name not in _HOOK_TIMEOUT_FAIL_CLOSED_HOOKS:
                 logger.warning(
                     "Hook '%s' callback %s skipped after previous "
                     "timeout or while still running", hook_name, callback_name)
