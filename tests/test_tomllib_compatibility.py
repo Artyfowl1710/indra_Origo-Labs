@@ -1,3 +1,4 @@
+from importlib import resources
 import importlib.util
 from pathlib import Path
 import subprocess
@@ -17,9 +18,9 @@ class TomllibCompatibilityTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             archive = Path(temp) / f"python{sys.version_info.major}{sys.version_info.minor}.zip"
             with ZipFile(archive, "w") as bundle:
-                bundle.writestr("tomllib/", "")
-                for source in package.glob("*.py"):
-                    bundle.write(source, f"tomllib/{source.name}")
+                for source in resources.files("tomllib").iterdir():
+                    if source.is_file() and source.name.endswith(".py"):
+                        bundle.writestr(f"tomllib/{source.name}", source.read_bytes())
 
             script = """
 import sys

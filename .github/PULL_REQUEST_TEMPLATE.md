@@ -1,11 +1,18 @@
 ## Change
 
-Describe the problem and how this change addresses it. Link a related issue when one exists.
+Describe the problem, the change, and its user-visible or compatibility impact. Link a related issue when one exists.
 
 ## Validation
 
-List the commands you ran and the results. Mention any affected workflow you could not exercise.
+List the checks you ran and their results. Mark anything you could not run and explain why; do not report unrun checks as passing.
 
-## Notes for reviewers
+## Contributor checklist
 
-Mention compatibility changes, dependencies, or follow-up work. Disclose substantial AI assistance and explain how you verified the result.
+- [ ] Tests cover the behavior changed, and the `Product checks` workflow passes.
+- [ ] Related documentation is updated; dependency changes include the corresponding lockfile.
+- [ ] No credentials, personal data, generated runtime state, or unrelated files are included.
+- [ ] Substantial AI assistance is disclosed and the resulting changes were verified.
+
+## Reviewer notes
+
+Mention compatibility changes, migration needs, or follow-up work.

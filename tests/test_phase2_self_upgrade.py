@@ -1,11 +1,17 @@
 import json, os, sqlite3, tempfile, unittest
 from pathlib import Path
+import sys
 from unittest.mock import patch
 
-from app.self_upgrade import (
-    apply_proposal, evaluate, propose_from_findings, rank_findings,
-    rollback, scan_state_db, snapshot_files,
-)
+HERMES_AGENT_ROOT = Path(__file__).resolve().parents[1] / "indra" / "SIH-26" / "hermes-agent"
+sys.path.insert(0, str(HERMES_AGENT_ROOT))
+try:
+    from agent.self_upgrade import (
+        apply_proposal, evaluate, propose_from_findings, rank_findings,
+        rollback, scan_state_db, snapshot_files,
+    )
+finally:
+    sys.path.remove(str(HERMES_AGENT_ROOT))
 
 
 def make_db(path: Path) -> None:
