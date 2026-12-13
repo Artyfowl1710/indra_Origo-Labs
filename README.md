@@ -1,68 +1,76 @@
-# Indra · Origo Labs
+# Indra (Origo Labs) v1.8.0-rc.1
 
-Indra is an open-source AI workstation for Windows. Choose a model, give it access to a project folder, and inspect its proposed actions, changed files, test results and audit records.
+MIT open-source, local-first, self-healing AI agent operating harness for Windows x64.
 
-The desktop and knowledge index run locally. You can connect a hosted model provider or a compatible local inference server. The Indra integration is MIT-licensed. Imported components retain their original licenses and attribution.
+Watch the 3-minute demo: https://youtu.be/VaGPMDl_C1Q?si=ZFUnSe6nXm66lEL0
 
-[Download for Windows](https://github.com/Artyfowl1710/indra_Origo-Labs/releases/tag/v1.8.0-rc.1) · [Handbook](https://Artyfowl1710.github.io/indra_Origo-Labs/) · [Contribute](CONTRIBUTING.md) · [Security](SECURITY.md) · [License](LICENSE)
+Proof: [EVIDENCE.md](EVIDENCE.md) | [CHANGELOG_PHASES_1_4C.md](CHANGELOG_PHASES_1_4C.md) | [docs/ORCHESTRATION_MOAT.md](docs/ORCHESTRATION_MOAT.md) | [Release v1.8.0-rc.1](https://github.com/Artyfowl1710/indra_Origo-Labs/releases/tag/v1.8.0-rc.1) | [Handbook](https://Artyfowl1710.github.io/indra_Origo-Labs/)
 
-![Indra Projects view](docs/media/projects.webp)
+Indra runs on your machine, inspects a project folder you grant it, and shows every proposed action, file change, test result, and audit record before anything is applied. Hosted models and local inference servers are both first-class: nothing leaves the machine unless you configure a remote endpoint.
 
-Projects view captured from an isolated workbench with fictional demo data. See the [gallery](docs/handbook/evidence.md) for the scope of each recording and screenshot.
+## Verified Telemetry and Proof
 
-## Try it
+| Metric | Measured value | How verified |
+| --- | --- | --- |
+| Local tool dispatch | 0.08s - 0.09s (approx. 4 ms local HTTP) | timed `ls`/`curl` against loopback server |
+| Cloud round-trip | 0.54s to OpenRouter (DNS 0.048s, connect 0.124s) | timed HTTPS probe, HTTP 200 |
+| Live logged usage | $1.23 total across 1.90M tokens (43 sessions, 838 messages, 10 models) | read-only query of local `state.db` usage rollup |
+| Automated harness tests | 60/60 targeted tests passing in 4.611s (1 skipped) | `python -m unittest` (see Quickstart) |
+| Regression gate | bench gate auto-rejected 4 weak local models (`keep=False`, stayed propose-only) | `bench.py` threshold: gain >= +10%, regression <= 5% |
+| Live $0-model recovery | recovered from 3 dropped `write_file` calls via 4 chunked appends (15,689 bytes, HTTP 200) | file size + HTTP probe after chunked writes |
 
-The current release is **1.8.0-rc.1 for Windows x64**. Validation on a separate Windows PC is still pending. Offline knowledge retrieval requires the [Microsoft Visual C++ v14 x64 runtime](https://aka.ms/vc14/vc_redist.x64.exe).
+All numbers above are from local logs and test runs on the development machine. There are no invented users, benchmarks, or compliance claims in this table.
 
-1. Download `Indra-Setup-1.8.0-rc.1.exe` and `SHA256SUMS.txt` from the release above. Verify the hash before running the installer. The candidate installer is unsigned.
-2. Install for your Windows account and open Indra. Python, Node and the desktop runtime are bundled.
-3. In **Keys** and **Models**, configure your provider and choose a model. For local inference, start a compatible server with separately downloaded weights and configure its endpoint. See [providers](docs/handbook/providers.md).
-4. Copy [the checkout example](examples/atlas-checkout) into a writable folder. Select it in **Chat → Projects**, then follow the [guided example](docs/handbook/judges.md).
+## Core Harness Architecture
 
-Hosted inference and online connectors require internet access. Provider credentials, messaging accounts and large local model weights are supplied by the user. See [installation](docs/handbook/installation.md) for prerequisites and profile locations.
+- **Phase 1 Reliability:** payload validation with schema-diff errors and chunking hints, per-session circuit breaker after 2 identical failures, opt-in workspace docs seeding, and an Auto-Evidence engine that emits SHA-256 file hashes, exit codes, latency split, and token/cost receipts on every run.
+- **Phase 2 Guarded Self-Upgrade:** friction telemetry over `state.db`, one concrete proposal per run, sandboxed before/after benchmarking, human-in-the-loop approval gate, snapshot rollback, and signed audit events. Propose-only by default; curator consolidation is diff-approved (`propose`) or off.
+- **Phase 3 Orchestration:** parallel read-only subagents plus cron scheduling, Telegram/Slack/Desktop ingress, fan-out with per-child budgets, Auto-Evidence verification, and delivery back to the originating chat with a cost receipt.
+- **Phase 4A Session Continuity and Non-Thinking Models:** provider-neutral history sanitizer strips foreign reasoning on model switch and on session hydration (thinking-to-thinking and thinking-to-non-thinking), same-session resume from `state.db` after dashboard restart, reasoning params gated behind a default-False capability flag, and trusted workspace source prefixes for `read_file` after credential denies.
+- **Phase 4C Local Org RBAC RAG:** one shared SQLite FTS5/BM25 index over the org codebase/docbase (zero duplication), per-path tiers (`read_allowed`, `execute_without_view` with column projection so raw restricted text never enters context, `denied` excluded at SQL level), and session-scoped `personal_temp/<session_id>/` documents that other sessions cannot retrieve. Configure tiers live via `GET/POST /api/rag/acl`.
 
-## Workflows
+## Repo Layout and Quickstart
 
-| Task | Guide |
-| --- | --- |
-| Grant a project folder and review actions | [Projects and approvals](docs/handbook/projects.md) |
-| Search local documents and inspect retrieved sources | [Knowledge and retrieval](docs/handbook/knowledge.md) |
-| Connect hosted models, Ollama, llama.cpp or vLLM | [Providers](docs/handbook/providers.md) |
-| Inspect model attribution and signed event records | [Audit](docs/handbook/audit.md) |
-| Set up access through your own messaging account | [Telegram and WhatsApp](docs/handbook/phone.md) |
-| Configure voice and appearance | [Voice](docs/handbook/voice.md) |
+```
+app/                  FastAPI workstation (agent loop, RAG engine, tools, evidence)
+indra/SIH-26/hermes-agent/   Live agent runtime (model tools, gateway, curator, skills)
+origo_runtime/        Signed audit, content guard, canaries, offline synthesis
+origo-desktop/        Electron desktop shell
+android/              Android companion (OrigoRemote)
+docs/                 Handbook sources and ORCHESTRATION_MOAT.md runbook
+tests/                Unit/integration tests (incl. test_phase1/2/4a/4c)
+skills/  plugins/     Declarative skills and loopback-only plugin surface
+scripts/              Setup, validation, and release helpers
+EVIDENCE.md           Final measured evidence for Phases 1-4C
+CHANGELOG_PHASES_1_4C.md  Phase-by-phase changelog
+```
 
-## Demo
+Download `Indra-Setup-1.8.0-rc.1.exe` from the [release](https://github.com/Artyfowl1710/indra_Origo-Labs/releases/tag/v1.8.0-rc.1) (verify `SHA256SUMS.txt` first; the candidate installer is unsigned), install, then configure a provider under Keys/Models. Offline knowledge retrieval requires the [Microsoft Visual C++ v14 x64 runtime](https://aka.ms/vc14/vc_redist.x64.exe). From a source checkout, launch the desktop app with:
 
-[![Watch the three-minute demo](docs/media/formal-video-poster.jpg)](https://github.com/Artyfowl1710/indra_Origo-Labs/releases/download/v1.8.0-rc.1/Indra-real-footage-3min.mp4)
+```powershell
+.\start_origo_product.ps1
+```
 
-The recording follows a fictional checkout task using Baseten and `meta-models/muse-spark-open-1026`, with desktop, Telegram and Docker footage. Narration is synthetic, and the video is edited. Execution of the separate phone task's generated program remains unverified. The [completed checkout source and outputs](examples/recorded-run/README.md) include an independent verifier.
+Run the 60 targeted harness tests from the repo root:
 
-## Contribute
+```powershell
+python -m unittest tests.test_phase4c_rag_acl tests.test_phase4a tests.test_phase1_reliability tests.test_phase2_self_upgrade tests.test_harness tests.test_tools tests.test_evidence
+```
 
-Installation reports from a second Windows machine, model-server compatibility reports, documentation corrections and focused bug fixes are useful places to start. Include the release or commit, reproduction steps, and relevant hardware or provider details when reporting a problem.
+Expected: `Ran 60 tests - OK (skipped=1)`.
 
-Read [CONTRIBUTING.md](CONTRIBUTING.md) for setup, test commands and pull request guidance. The [roadmap](ROADMAP.md) lists the current priorities. Report security issues through [SECURITY.md](SECURITY.md). The [handbook source](docs/handbook/index.md) is available alongside the published site.
+## Open-Core Model
 
-## Source layout
+- **Free MIT Local Workstation (today):** the full local-first harness above under the MIT License. Local storage, local execution, approval-first writes, provider choice including offline Ollama/llama.cpp/vLLM.
+- **Planned Corporate Harness:** org mesh sharing, RBAC tiers and execute-without-view at org scale, ERP/SQL MCP connectors, and local PII redaction for regulated deployments. These are planned, not shipped, and no paid seats exist yet.
 
-| Folder | Contents |
-| --- | --- |
-| `origo-desktop/` | Desktop shell, folder picker and process lifecycle |
-| `origo_runtime/` | Local inference routing, embeddings and runtime services |
-| `indra/SIH-26/hermes-agent/` | Imported agent foundation and workbench implementation |
-| `tests/` | Product regression tests |
-| `docs/handbook/` | User and developer documentation |
-| `examples/atlas-checkout/` | Fictional checkout project with intentional bugs |
-| `examples/recorded-run/` | Completed demo source and generated outputs |
-| `provenance/` | Import records, dependencies and release checks |
+## Honest Status and Attribution
 
-Runtime profiles contain credentials and personal data. Keep them out of issues, pull requests and project archives. The public files in `examples/recorded-run/outputs/` were reviewed for publication.
+- **Pre-adoption:** 0 paid seats. Validation on a second Windows PC is still pending.
+- **Platform:** Windows x64 today. Services bind to loopback by default.
+- **Data boundary:** hosted cloud APIs receive whatever context you send them unless you route locally. Local files, `state.db`, audit trails, and RAG indexes stay on disk; OneDrive-synced folders sync like any other files.
+- **Attribution:** Indra is built on the Nous Research Hermes agent codebase (see [NOTICE.md](NOTICE.md)). Funding and grant profile: [FUNDING_PLAN.txt](FUNDING_PLAN.txt). Security policy: [SECURITY.md](SECURITY.md). Code of conduct and contributions: [CONTRIBUTING.md](CONTRIBUTING.md).
 
-## Development and release status
+## License
 
-See [development](docs/handbook/development.md), [testing](docs/handbook/testing.md), [architecture](docs/handbook/architecture.md) and [release checks](docs/handbook/release.md). The packaged release targets Windows x64. Optional integrations have separate dependencies and validation requirements. [Known limits](docs/handbook/limitations.md) records the remaining release work and the scope of existing evidence.
-
-## Lineage and licensing
-
-Indra is developed by **Origo Labs**, building on the earlier [Indra_lok](https://github.com/Artyfowl1710/Indra_lok) project and the Hermes agent framework from Nous Research. The Indra integration is released under the [MIT license](LICENSE). Imported components retain their original licenses, copyright notices and internal compatibility identifiers. See [NOTICE.md](NOTICE.md) and [the development history](HACKATHON.md) for attribution and the boundary between inherited and new work.
+MIT. See [LICENSE](LICENSE). Imported components retain their original licenses and attribution in [NOTICE.md](NOTICE.md).
