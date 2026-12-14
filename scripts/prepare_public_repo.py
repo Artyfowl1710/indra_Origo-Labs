@@ -52,7 +52,7 @@ def main():
  # Preserve relative source hashes without the workstation's source path or secret-candidate names.
  manifest=json.loads((ROOT/'indra/IMPORT_MANIFEST.json').read_text(encoding='utf-8'))
  provenance=DEST/'provenance';provenance.mkdir(exist_ok=True)
- (provenance/'imported-source-hashes.json').write_text(json.dumps({'parent_repository':'https://github.com/Artyfowl1710/Indra_lok','parent_reference_commit':'8136195edc37187f08974c196e0370cdcac83280','note':'Import hashes describe the original working SIH snapshot, not a claim that all files match that public commit.','files':manifest['files'],'excluded_candidate_count':len(manifest['excluded_secret_candidates'])},indent=2),encoding='utf-8')
+ (provenance/'imported-source-hashes.json').write_text(json.dumps({'parent_repository':'https://github.com/Artyfowl1710/Indra_lok','parent_reference_commit':'8136195edc37187f08974c196e0370cdcac83280','note':'These hashes document the working source snapshot used to assemble this product tree; they do not imply that every file matches the parent repository.','files':manifest['files'],'excluded_candidate_count':len(manifest['excluded_secret_candidates'])},indent=2),encoding='utf-8')
  original=DEST/'indra/SIH-26/hermes-agent/.gitignore'
  shutil.copy2(original,provenance/'imported-gitignore.txt')
  original.write_text('# Runtime artifacts are excluded by the repository root policy.\nnode_modules/\n__pycache__/\n.env\n.venv/\nhermes_cli/web_dist/\nbackend/models/\n.origo-test-temp/\n',encoding='utf-8')
@@ -63,7 +63,7 @@ def main():
   if (source_media/name).is_file():shutil.copy2(source_media/name,target_media/name)
  for p in (DEST/'docs').rglob('*.md'):
   text=p.read_text(encoding='utf-8');text=text.replace(str(ROOT),'C:/Path/To/Indra').replace(str(ROOT).replace('\\','/'),'C:/Path/To/Indra')
-  text=re.sub(r'C:[/\\]Users[/\\]khatr[/\\]OneDrive[/\\]Desktop[/\\]SIH-26-main','C:/Path/To/SIH-reference',text)
+  text=re.sub(r'C:[/\\]Users[/\\][^/\\]+[/\\]OneDrive[/\\]Desktop[/\\][^/\\]+', 'C:/Path/To/Local-Reference',text)
   p.write_text(text,encoding='utf-8')
  # Release metadata reconciles the direct runtime pins before fresh installation.
  pyproject=DEST/'indra/SIH-26/hermes-agent/pyproject.toml';text=pyproject.read_text(encoding='utf-8').replace('certifi==2026.5.20','certifi==2026.10.19').replace('cryptography==50.0.0','cryptography==50.0.2');pyproject.write_text(text,encoding='utf-8')

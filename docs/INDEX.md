@@ -22,7 +22,6 @@ Welcome to the Indra Origo documentation set. Start with the guide that matches 
 - [Voice and mobile verification progress](VOICE_AND_MOBILE_PROGRESS.md)
 - [Voice model selection and conversation records](VOICE_MODELS_AND_CONVERSATION_RECORDS.md)
 - [Local Live voice bridge and themed controls](LIVE_VOICE_BRIDGE.md)
-- [Expanded product objective and acceptance ledger](PRODUCT_GOAL_ACCEPTANCE.md)
 - [Project goals and quality checks](PROJECT_GOALS.md)
 - [Model-callable current-chat names](CHAT_RENAMING.md)
 - [Personal setup, consent and reviewed memory import](PERSONAL_SETUP_AND_MEMORY.md)
@@ -44,7 +43,6 @@ Welcome to the Indra Origo documentation set. Start with the guide that matches 
 - [Skills and plugins](../plugins/README.md)
 - [Developer guide](DEVELOPMENT.md)
 - [Create and push the private GitHub repository](REPOSITORY_SETUP.md)
-- [One-command private repo publisher](../scripts/publish_private_github.ps1)
 - [Testing and release checklist](TESTING_AND_RELEASE.md)
 - [Security model and threat model](SECURITY_MODEL.md)
 - [SQLite runtime safety and Audit integrity](DATABASE_RUNTIME_SAFETY.md)
@@ -56,7 +54,6 @@ Welcome to the Indra Origo documentation set. Start with the guide that matches 
 - [HMI behavior matrix](HMI_BEHAVIOR_MATRIX.md)
 - [Adaptive harness](ADAPTIVE_HARNESS.md)
 - [Capsule and Proof Ledger](CAPSULE_AND_PROOF_LEDGER.md)
-- [Hackathon demo playbook](HACKATHON_DEMO_PLAYBOOK.md)
 
 ## Document conventions
 - **Implemented** means present in this source tree; it does not imply independently certified.
