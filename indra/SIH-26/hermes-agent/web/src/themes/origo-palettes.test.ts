@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { defaultTheme, midnightTheme,emberTheme,nousBlueTheme,defaultLargeTheme } from "./presets";
+import { BUILTIN_THEMES, defaultTheme, midnightTheme,emberTheme,nousBlueTheme,defaultLargeTheme } from "./presets";
 
 function luminance(hex: string): number {
   const rgb = hex.slice(1).match(/../g)!.map((part) => {
@@ -28,5 +28,15 @@ describe.each([defaultTheme, midnightTheme,emberTheme,nousBlueTheme,defaultLarge
   it("uses system typography without a remote font stylesheet", () => {
     expect(theme.typography.fontUrl).toBeUndefined();
     expect(theme.typography.fontSans).toContain("system-ui");
+  });
+});
+
+describe.each(Object.values(BUILTIN_THEMES))("$label shared control colors", (theme) => {
+  it("uses readable theme colors for primary actions and card text", () => {
+    const colors = theme.colorOverrides;
+    const background = theme.palette.background.hex;
+    const foreground = colors?.cardForeground ?? theme.palette.midground.hex;
+    expect(contrast(colors?.primary ?? theme.palette.midground.hex, colors?.primaryForeground ?? background)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(colors?.card ?? background, foreground)).toBeGreaterThanOrEqual(4.5);
   });
 });

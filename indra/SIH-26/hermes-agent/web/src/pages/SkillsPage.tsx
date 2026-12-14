@@ -1,6 +1,6 @@
+import { StitchPageMasthead } from "@/components/StitchPageMasthead";
 import { useEffect, useLayoutEffect, useState, useMemo, useCallback } from "react";
 import { useNavigate } from "react-router";
-import { StitchPageMasthead } from "@/components/StitchPageMasthead";
 import {
   Package,
   Search,
@@ -399,10 +399,10 @@ export default function SkillsPage() {
       <div className="flex flex-col sm:flex-row sm:items-start gap-4">
         <aside aria-label={t.skills.title} className="sm:w-56 sm:shrink-0">
           <div className="sm:sticky sm:top-0">
-            <div className="indra-skill-sidebar flex flex-col rounded-xl border border-border bg-card text-card-foreground">
+            <div className="indra-skill-sidebar flex flex-col rounded-[var(--indra-radius-card)] border border-border bg-card text-card-foreground">
               <div className="hidden sm:flex items-center gap-2 px-3 py-2 border-b border-border">
                 <Filter className="h-3 w-3 text-text-tertiary" />
-                <span className="font-mondwest text-display text-xs tracking-[0.12em] text-text-secondary">
+                <span className="text-xs font-semibold text-muted-foreground">
                   {t.skills.filters}
                 </span>
               </div>
@@ -442,7 +442,7 @@ export default function SkillsPage() {
                 !isSearching &&
                 allCategories.length > 0 && (
                   <div className="hidden sm:flex flex-col border-t border-border">
-                    <div className="px-3 pt-2 pb-1 font-mondwest text-display text-xs tracking-[0.12em] text-text-tertiary">
+                    <div className="px-3 pt-2 pb-1 text-xs font-semibold text-muted-foreground">
                       {t.skills.categories}
                     </div>
                     <div className="flex flex-col p-2 pt-1 gap-px max-h-[calc(100vh-340px)] overflow-y-auto">
@@ -798,7 +798,7 @@ function PanelItem({ active, icon: Icon, label, onClick }: PanelItemProps) {
       onClick={onClick}
       className={cn(
         "indra-skill-filter rounded-lg whitespace-nowrap px-2.5 py-1.5",
-        "font-mondwest text-[0.7rem] tracking-[0.08em] uppercase",
+        "text-sm font-medium",
         active && "is-active bg-accent text-accent-foreground hover:text-accent-foreground",
       )}
     >
@@ -1096,7 +1096,7 @@ function HubBrowser({
             <div className="flex flex-col gap-2">
               <div className="flex items-center gap-2 px-1">
                 <Sparkles className="h-3.5 w-3.5 text-primary" />
-                <span className="font-mondwest text-display text-xs tracking-[0.12em] text-text-secondary uppercase">
+                <span className="text-xs font-semibold text-muted-foreground uppercase">
                   Featured skills
                 </span>
                 <span className="text-xs text-text-tertiary">

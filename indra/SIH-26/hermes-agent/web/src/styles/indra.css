@@ -79,12 +79,12 @@ body, button, input, textarea, select { font-family: var(--theme-font-sans, syst
 .indra-chat-heading { display: flex; align-items: center; justify-content: space-between; gap: 24px; min-width: 0; padding: 0 0 18px; }
 .indra-chat-heading h1 { margin: 4px 0 3px; color: var(--indra-dark); font-size: clamp(26px, 3vw, 36px); line-height: 1.1; letter-spacing: -.04em; font-weight: 800; }
 .indra-chat-heading p { margin: 0; color: var(--indra-muted); font-size: 14px; line-height: 1.4; }
-.indra-chat-new { flex: none; min-height: 42px; border: 1px solid var(--indra-lime) !important; border-radius: 12px !important; background: var(--indra-lime) !important; color: var(--indra-dark) !important; font-family: var(--theme-font-sans, system-ui); font-weight: 800; box-shadow: none !important; }
+.indra-chat-new { flex: none; min-height: 42px; border: 1px solid var(--indra-lime) !important; border-radius: 12px !important; background: var(--indra-lime) !important; color: var(--color-primary-foreground) !important; font-family: var(--theme-font-sans, system-ui); font-weight: 800; box-shadow: none !important; }
 .indra-chat-new:hover { border-color: var(--indra-dark) !important; background: var(--indra-dark) !important; color: var(--indra-white) !important; }
 .stitch-page { padding-bottom: 48px; }
-.stitch-masthead { display: flex; align-items: end; justify-content: space-between; gap: 24px; padding: 12px 0 36px; margin-bottom: 30px; border-bottom: 1px solid var(--indra-border); }
+.stitch-masthead { display: flex; align-items: end; justify-content: space-between; gap: 24px; padding: 12px 0 22px; margin-bottom: 8px; border-bottom: 1px solid var(--indra-border); }
 .stitch-eyebrow { color: var(--indra-muted); font-size: 12px; font-weight: 800; letter-spacing: .11em; text-transform: uppercase; }
-.stitch-masthead h2 { margin: 12px 0 0; color: var(--indra-dark); font-size: clamp(32px, 4vw, 48px); line-height: 1.08; letter-spacing: -.045em; font-weight: 800; }
+.stitch-masthead h1 { margin: 12px 0 0; color: var(--indra-dark); font-size: clamp(32px, 4vw, 48px); line-height: 1.08; letter-spacing: -.045em; font-weight: 800; }
 .stitch-masthead__description { max-width: 640px; color: var(--indra-muted); font-size: 16px; line-height: 1.55; }
 .stitch-masthead__meta { display: flex; gap: 16px; color: var(--indra-muted); font-size: 12px; }
 .stitch-page :is(.bg-card, .bg-background) { background-color: var(--indra-white); }
@@ -105,7 +105,7 @@ body, button, input, textarea, select { font-family: var(--theme-font-sans, syst
 .indra-home-composer-footer, .indra-home-composer-footer > span:first-child { display: flex; align-items: center; gap: 8px; }
 .indra-home-composer-footer { justify-content: space-between; font-size: 13px; font-weight: 700; color: var(--indra-muted); }
 .indra-home-divider { padding: 0 5px; }
-.indra-home-send { display: grid; place-items: center; width: 46px; height: 46px; border-radius: 14px; background: var(--indra-lime); color: var(--indra-dark); }
+.indra-home-send { display: grid; place-items: center; width: 46px; height: 46px; border-radius: 14px; background: var(--indra-lime); color: var(--color-primary-foreground); }
 .indra-home-hint { width: fit-content; max-width: calc(100% - 24px); margin: 14px auto 0; padding: 8px 14px; border-radius: 12px; background: rgb(249 250 247 / .78); backdrop-filter: blur(10px); color: var(--indra-dark); font-size: 13px; line-height: 1.45; }
 .indra-home-grid { display: grid; grid-template-columns: 1.5fr 1fr; gap: 20px; }
 .indra-home-panel { min-height: 315px; padding: 28px; border: 1px solid var(--indra-border); border-radius: var(--indra-radius-card); background: var(--indra-white); }
@@ -129,7 +129,7 @@ body, button, input, textarea, select { font-family: var(--theme-font-sans, syst
 .indra-home-links a { display: flex; align-items: center; gap: 12px; min-height: 72px; padding: 16px 20px; border: 1px solid var(--indra-border); border-radius: 18px; background: var(--indra-white); color: var(--indra-dark); text-decoration: none; font-weight: 700; }
 .indra-home-links a svg:last-child { margin-left: auto; }
 @media (max-width: 1100px) { .stitch-host-status { display: none; } .stitch-topbar { padding-inline: 20px; } }
-@media (max-width: 760px) { .stitch-topbar { height: 62px; min-height: 62px; } .stitch-mobile-menu { display: grid; place-items: center; width: 34px; height: 34px; } .stitch-primary-nav, .stitch-runtime-cluster { display: none; } .stitch-brand-cluster { gap: 8px; } .indra-content { padding: 18px !important; } .indra-home-grid { grid-template-columns: 1fr; } .indra-home-links { grid-template-columns: 1fr; } .indra-home-hero { margin: 28px auto 44px; } .indra-home-composer-footer > span:first-child { font-size: 11px; flex-wrap: wrap; } .indra-mobile-nav-links { display: grid; gap: 2px; padding: 12px; } .indra-mobile-nav-links > span { padding: 15px 10px 5px; color: var(--indra-muted); font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .1em; } .indra-mobile-nav-links a { padding: 9px 12px; border-radius: 10px; color: var(--indra-dark); text-decoration: none; font-size: 14px; font-weight: 600; } .indra-mobile-nav-links a[aria-current='page'] { background: var(--indra-lime); } }
+@media (max-width: 760px) { .stitch-topbar { height: 62px; min-height: 62px; } .stitch-mobile-menu { display: grid; place-items: center; width: 34px; height: 34px; } .stitch-primary-nav, .stitch-runtime-cluster { display: none; } .stitch-brand-cluster { gap: 8px; } .indra-content { padding: 18px !important; } .indra-home-grid { grid-template-columns: 1fr; } .indra-home-links { grid-template-columns: 1fr; } .indra-home-hero { margin: 28px auto 44px; } .indra-home-composer-footer > span:first-child { font-size: 11px; flex-wrap: wrap; } .indra-mobile-nav-links { display: grid; gap: 2px; padding: 12px; } .indra-mobile-nav-links > span { padding: 15px 10px 5px; color: var(--indra-muted); font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .1em; } .indra-mobile-nav-links a { padding: 9px 12px; border-radius: 10px; color: var(--indra-dark); text-decoration: none; font-size: 14px; font-weight: 600; } .indra-mobile-nav-links a[aria-current='page'] { background: var(--indra-lime); color: var(--color-primary-foreground); } }
 @media (max-width: 760px) { .indra-main-frame { padding-top: 88px; } }
 @media (max-width: 760px) { .indra-chat-heading { align-items: flex-start; gap: 12px; padding-bottom: 10px; } .indra-chat-heading p { display: none; } .indra-chat-heading h1 { font-size: 25px; } .indra-chat-new { min-height: 38px; padding-inline: 10px !important; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; transition-duration: .01ms !important; } }
@@ -171,9 +171,9 @@ body, button, input, textarea, select { font-family: var(--theme-font-sans, syst
 .indra-conversation > section > div.text-sm { color: var(--indra-muted); }
 .indra-conversation [class*='text-text-secondary'] { color: var(--indra-muted); }
 .indra-conversation [class*='text-text-tertiary'] { color: var(--indra-muted); }
-.indra-conversation [aria-current='true'] { background: #e8edce; color: var(--indra-dark); border-color: #869735; }
+.indra-conversation [aria-current='true'] { background: var(--color-muted); color: var(--indra-dark); border-color: var(--indra-border); }
 .indra-conversation .command-center-new-chat { border: 1px solid var(--indra-border); border-radius: 10px; background: var(--indra-white); color: var(--indra-dark); font-family: var(--theme-font-sans, system-ui); letter-spacing: 0; }
-.indra-conversation .command-center-new-chat:hover { background: #eef3d5; }
+.indra-conversation .command-center-new-chat:hover { background: var(--color-muted); }
 .indra-conversation textarea { border: 0 !important; background: transparent !important; color: var(--indra-dark) !important; outline: none !important; }
 .indra-conversation textarea::placeholder { color: var(--indra-muted); opacity: 1; }
 .indra-conversation textarea:focus { outline: none !important; }
@@ -384,17 +384,17 @@ body, button, input, textarea, select { font-family: var(--theme-font-sans, syst
 .indra-model-picker input { border: 1px solid var(--indra-border); border-radius: 10px; background: var(--indra-white); color: var(--indra-dark); font-family: var(--theme-font-sans, system-ui); }
 .indra-model-picker input::placeholder { color: #62676b; opacity: 1; }
 .indra-model-picker button { border-radius: 9px; font-family: var(--theme-font-sans, system-ui); letter-spacing: 0; text-transform: none; }
-.indra-model-picker [aria-selected='true'], .indra-model-picker [data-active='true'] { background: #eef2dc; color: var(--indra-dark); }
+.indra-model-picker [aria-selected='true'], .indra-model-picker [data-active='true'] { background: var(--color-muted); color: var(--indra-dark); }
 .indra-model-picker .text-primary { color: #596c12; }
 .indra-model-picker .text-text-secondary { color: #5b6263; }
-.indra-model-picker footer button:last-child { background: var(--indra-lime); color: var(--indra-dark); font-weight: 800; }
+.indra-model-picker footer button:last-child { background: var(--indra-lime); color: var(--color-primary-foreground); font-weight: 800; }
 .indra-confirm-dialog { background: rgb(24 28 34 / .32) !important; backdrop-filter: blur(5px); }
 .indra-confirm-dialog > div { max-width: 500px; padding: 10px; border: 1px solid var(--indra-border); border-radius: 22px; background: var(--indra-white); box-shadow: 0 24px 70px rgb(24 28 34 / .18); font-family: var(--theme-font-sans, system-ui); }
 .indra-confirm-dialog > div > div:first-child { border-color: var(--indra-border); }
 .indra-confirm-dialog h2 { color: var(--indra-dark); font-family: var(--theme-font-sans, system-ui) !important; font-size: 20px; font-weight: 800; letter-spacing: -.025em; }
-.indra-confirm-dialog p { color: #4c5557; font-family: var(--theme-font-sans, system-ui); font-size: 14px; line-height: 1.5; }
+.indra-confirm-dialog p { color: var(--indra-muted); font-family: var(--theme-font-sans, system-ui); font-size: 14px; line-height: 1.5; }
 .indra-confirm-dialog button { min-width: 96px; border: 1px solid var(--indra-border); border-radius: 10px; background: var(--indra-white); color: var(--indra-dark); box-shadow: none; font-family: var(--theme-font-sans, system-ui); font-size: 14px; font-weight: 700; letter-spacing: 0; text-transform: none; }
-.indra-confirm-dialog button[data-confirm] { border-color: var(--indra-lime); background: var(--indra-lime); color: var(--indra-dark); }
+.indra-confirm-dialog button[data-confirm] { border-color: var(--indra-lime); background: var(--indra-lime); color: var(--color-primary-foreground); }
 @media (max-width: 1023px) { .indra-conversation > aside { display: none; } }
 
 /* Shared page surfaces and states */
@@ -420,7 +420,7 @@ body, button, input, textarea, select { font-family: var(--theme-font-sans, syst
 .indra-state { padding: 32px; border: 1px solid var(--indra-border); border-radius: var(--indra-radius-card); background: var(--indra-white); color: var(--indra-muted); }
 .indra-state strong { color: var(--indra-dark); font-size: 17px; }
 .indra-state p { margin: 7px 0 0; font-size: 14px; }
-.indra-state button { margin-top: 14px; padding: 9px 14px; border: 0; border-radius: 10px; background: var(--indra-lime); color: var(--indra-dark); font-weight: 700; cursor: pointer; }
+.indra-state button { margin-top: 14px; padding: 9px 14px; border: 0; border-radius: 10px; background: var(--indra-lime); color: var(--color-primary-foreground); font-weight: 700; cursor: pointer; }
 .indra-state--error { border-color: color-mix(in srgb, #A7443D 28%, var(--indra-border)); }
 .indra-product-page > .indra-panel { margin-bottom: 20px; }
 .indra-disclosure { background: color-mix(in srgb, var(--indra-white) 75%, var(--indra-canvas)); }
@@ -441,7 +441,7 @@ body, button, input, textarea, select { font-family: var(--theme-font-sans, syst
 .stitch-page [class*='border-midground/15'][class*='bg-background-base/80'], .indra-runtime-page section > div.border, .indra-model-card, .indra-file-list, .indra-audit-card { border: 1px solid var(--indra-border) !important; border-radius: var(--indra-radius-card) !important; background: var(--indra-white) !important; box-shadow: none !important; }
 .stitch-page [class*='border-midground/15'][class*='bg-background-base/80'] > [class*='border-b'] { border-color: var(--indra-border); }
 .stitch-page h3.font-expanded { font-family: var(--theme-font-sans, system-ui); font-size: 17px; font-weight: 800; letter-spacing: -.01em; text-transform: none; }
-.stitch-page button.bg-midground { border: 1px solid var(--indra-lime); border-radius: 12px; background: var(--indra-lime); color: var(--indra-dark); box-shadow: none; letter-spacing: .02em; }
+.stitch-page button.bg-midground { border: 1px solid var(--indra-lime); border-radius: 12px; background: var(--indra-lime); color: var(--color-primary-foreground); box-shadow: none; letter-spacing: .02em; }
 .stitch-page button.bg-midground:hover:not(:disabled) { border-color: var(--indra-dark); background: var(--indra-dark); color: var(--indra-white); }
 .stitch-page button[class*='shadow-midground'], .stitch-page button[class*='bg-transparent']:not(.indra-settings-category) { border-radius: 12px; box-shadow: none; letter-spacing: .02em; }
 .stitch-page button[class*='shadow-midground'] { border: 1px solid var(--indra-border); background: var(--indra-white); color: var(--indra-dark); }
@@ -450,7 +450,7 @@ body, button, input, textarea, select { font-family: var(--theme-font-sans, syst
 .stitch-page button:focus-visible, .stitch-page a:focus-visible, .indra-runtime-page button:focus-visible { outline: 2px solid var(--indra-dark); outline-offset: 2px; }
 .stitch-models-page .indra-model-card { padding: 8px; }
 .stitch-models-page .indra-model-card--active { border-color: #9FA984 !important; }
-.indra-model-role { border-radius: 8px; background: color-mix(in srgb, var(--indra-lime) 55%, white); color: var(--indra-dark); }
+.indra-model-role { border-radius: 8px; background: color-mix(in srgb, var(--indra-lime) 12%, var(--indra-white)); color: var(--indra-dark); }
 .indra-capability { border-radius: 8px; background: var(--indra-canvas); color: var(--indra-muted); }
 .stitch-knowledge-page .indra-upload-zone { min-height: 118px; padding: 20px 24px; border-radius: 20px; background: var(--indra-white); }
 .stitch-knowledge-page .indra-file-row { min-height: 66px; padding: 12px 20px; }
@@ -488,16 +488,16 @@ body, button, input, textarea, select { font-family: var(--theme-font-sans, syst
 .stitch-config-page [class*='border-midground/15'][class*='bg-background-base/80'] { padding: 10px; }
 .stitch-config-page { color: var(--indra-dark); }
 .stitch-config-page .stitch-config-toolbar { gap: 18px; padding: 16px 20px; border-color: var(--indra-border); background: var(--indra-white); box-shadow: 0 5px 22px rgb(24 28 34 / .035); }
-.stitch-config-page .stitch-config-toolbar code { padding: 10px 12px; border-radius: 9px; background: #f4f5f2; color: #3e4848; font-size: 13px; }
-.stitch-config-page .stitch-config-toolbar button { min-height: 38px; border-radius: 10px; color: #252b2c; font-weight: 700; letter-spacing: 0; text-transform: none; }
-.stitch-config-page .stitch-config-toolbar button:hover { background: #eef3d5; }
-.stitch-config-page .stitch-config-toolbar button:last-child { border-color: var(--indra-lime); background: var(--indra-lime); color: var(--indra-dark); padding-inline: 18px; }
+.stitch-config-page .stitch-config-toolbar code { padding: 10px 12px; border-radius: 9px; background: var(--color-muted); color: var(--indra-dark); font-size: 13px; }
+.stitch-config-page .stitch-config-toolbar button { min-height: 38px; border-radius: 10px; color: var(--indra-dark); font-weight: 700; letter-spacing: 0; text-transform: none; }
+.stitch-config-page .stitch-config-toolbar button:hover { background: var(--color-muted); }
+.stitch-config-page .stitch-config-toolbar button:last-child { border-color: var(--indra-lime); background: var(--indra-lime); color: var(--color-primary-foreground); padding-inline: 18px; }
 .stitch-config-page aside > div > div { border-color: var(--indra-border); border-radius: 18px; box-shadow: 0 5px 22px rgb(24 28 34 / .035); }
-.stitch-config-page aside .indra-settings-category { min-height: 46px; margin-block: 2px; padding-inline: 14px; color: #394141; font-size: 15px; font-weight: 650; }
-.stitch-config-page aside .indra-settings-category:hover { background: #f1f4e8 !important; }
-.stitch-config-page aside .indra-settings-category--active { background: var(--indra-lime) !important; color: var(--indra-dark) !important; font-weight: 800; }
+.stitch-config-page aside .indra-settings-category { min-height: 46px; margin-block: 2px; padding-inline: 14px; color: var(--indra-dark); font-size: 15px; font-weight: 650; }
+.stitch-config-page aside .indra-settings-category:hover { background: var(--color-muted) !important; }
+.stitch-config-page aside .indra-settings-category--active { background: var(--indra-lime) !important; color: var(--color-primary-foreground) !important; font-weight: 800; }
 .stitch-config-page aside .indra-settings-category--active:hover { background: var(--indra-lime) !important; }
-.stitch-config-page .indra-settings-category-count--active { color: #343b25 !important; }
+.stitch-config-page .indra-settings-category-count--active { color: var(--color-primary-foreground) !important; }
 .stitch-config-page aside .text-text-tertiary, .stitch-config-page aside .text-text-secondary { color: var(--indra-muted); }
 .stitch-config-page [data-slot='card'] { border: 1px solid var(--indra-border); border-radius: 18px; background: var(--indra-white); box-shadow: 0 5px 22px rgb(24 28 34 / .035); overflow: hidden; }
 .stitch-config-page [data-slot='card-header'] { padding: 20px 22px; border-bottom: 1px solid var(--indra-border); }
@@ -512,7 +512,6 @@ body, button, input, textarea, select { font-family: var(--theme-font-sans, syst
 .stitch-config-page .indra-config-field :is(input, textarea, select, [role='combobox']):focus-visible { outline: 2px solid #8ba044; outline-offset: 1px; }
 .stitch-config-page .indra-config-field :is(input, textarea)::placeholder { color: var(--indra-muted); opacity: 1; }
 .stitch-projects-page { color: var(--indra-dark); }
-.stitch-projects-page .stitch-masthead { margin-bottom: 8px; padding-bottom: 22px; }
 .stitch-projects-page .stitch-masthead__description, .stitch-projects-page .stitch-masthead__meta { color: var(--indra-muted); }
 .stitch-projects-page .indra-session-stats { gap: 28px; padding: 18px 22px; border-color: var(--indra-border); border-radius: 16px; background: var(--indra-canvas); }
 .stitch-projects-page .indra-session-stats .text-muted-foreground { color: var(--indra-muted); }
@@ -548,15 +547,15 @@ html:not([data-theme-name='default']) {
 @media (max-width: 700px) { .indra-metric-grid { grid-template-columns: 1fr; } .indra-panel-header { flex-direction: column; } .indra-assignment-row { grid-template-columns: 40px minmax(0, 1fr); } .indra-assignment-row > span:last-child { grid-column: 2; } .indra-audit-event summary { grid-template-columns: 1fr auto; gap: 5px 12px; } .indra-audit-event__message { grid-column: 1 / -1; } }
 @media (max-width: 700px) {
   .indra-content > div, .indra-home, .stitch-page, .indra-product-page, .indra-runtime-page { width: 100%; min-width: 0; max-width: 100%; }
-  .indra-home h1, .stitch-masthead h2, .indra-page-heading h1 { overflow-wrap: anywhere; }
+  .indra-home h1, .stitch-masthead h1, .indra-page-heading h1 { overflow-wrap: anywhere; }
   .indra-home h1 { font-size: clamp(34px, 10vw, 48px); }
   .indra-home-intro { font-size: 15px; }
   .indra-home-composer { min-height: 160px; padding: 20px; }
   .indra-home-composer-footer { gap: 10px; }
   .indra-home-composer-footer > span:first-child { min-width: 0; }
   .indra-home-panel { min-height: auto; padding: 22px; }
-  .stitch-masthead { padding: 0 0 24px; margin-bottom: 24px; }
-  .stitch-masthead h2 { font-size: clamp(30px, 8vw, 40px); }
+  .stitch-masthead { padding: 0 0 20px; margin-bottom: 8px; }
+  .stitch-masthead h1 { font-size: clamp(30px, 8vw, 40px); }
   .stitch-masthead__description, .indra-page-heading p { font-size: 14px; }
   .indra-page-heading h1 { font-size: clamp(32px, 8vw, 42px); }
   .indra-panel { padding: 22px; }

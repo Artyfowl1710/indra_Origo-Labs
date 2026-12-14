@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { resolvePageTitle } from "./resolve-page-title";
+import { resolvePageDescription, resolvePageTitle } from "./resolve-page-title";
 import type { Translations } from "@/i18n/types";
 
 // Minimal translations stub — only the fields resolvePageTitle touches.
@@ -31,12 +31,12 @@ describe("resolvePageTitle", () => {
 
   it("renders initialisms and literal labels correctly", () => {
     // Regression: the naive capitalize fallback produced "Mcp".
-    expect(resolvePageTitle("/mcp", t, [])).toBe("MCP");
-    expect(resolvePageTitle("/system", t, [])).toBe("System");
-    expect(resolvePageTitle("/channels", t, [])).toBe("Channels");
-    expect(resolvePageTitle("/webhooks", t, [])).toBe("Webhooks");
+    expect(resolvePageTitle("/mcp", t, [])).toBe("Tool connectors");
+    expect(resolvePageTitle("/system", t, [])).toBe("Runtime");
+    expect(resolvePageTitle("/channels", t, [])).toBe("Integrations");
+    expect(resolvePageTitle("/webhooks", t, [])).toBe("Event hooks");
     expect(resolvePageTitle("/pairing", t, [])).toBe("Pairing");
-    expect(resolvePageTitle("/files", t, [])).toBe("Files");
+    expect(resolvePageTitle("/files", t, [])).toBe("Knowledge");
   });
 
   it("prefers plugin tab labels", () => {
@@ -51,6 +51,11 @@ describe("resolvePageTitle", () => {
 
   it("treats root as sessions and trailing slashes as equivalent", () => {
     expect(resolvePageTitle("/", t, [])).toBe("Sessions");
-    expect(resolvePageTitle("/mcp/", t, [])).toBe("MCP");
+    expect(resolvePageTitle("/mcp/", t, [])).toBe("Tool connectors");
   });
+});
+
+it("describes Integrations on both URL forms", () => {
+  expect(resolvePageDescription("/channels/")).toContain("messaging services");
+  expect(resolvePageDescription("/channels/")).toBe(resolvePageDescription("/channels"));
 });

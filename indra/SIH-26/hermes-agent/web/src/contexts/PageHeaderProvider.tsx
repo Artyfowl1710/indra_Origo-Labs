@@ -1,7 +1,7 @@
 import { useLayoutEffect, useMemo, useState, type ReactNode } from "react";
 import { useLocation } from "react-router";
 import { PageHeaderContext } from "./page-header-context";
-import { resolvePageTitle } from "@/lib/resolve-page-title";
+import { resolvePageDescription, resolvePageTitle } from "@/lib/resolve-page-title";
 import { cn } from "@/lib/utils";
 import { useI18n } from "@/i18n";
 
@@ -36,32 +36,36 @@ export function PageHeaderProvider({
 
   const isChatRoute = pathname === "/chat" || pathname === "/chat/";
   const isOverviewRoute = pathname === "/overview" || pathname === "/overview/";
-  const hasOwnPageHeading = ["/auto-routing", "/sandbox", "/system", "/config", "/files", "/logs"].includes(pathname.replace(/\/$/, ""));
+  const normalizedPath = pathname.replace(/\/$/, "");
+  const hasMasthead = Boolean(resolvePageDescription(pathname)) &&
+    !pluginTabs.some(tab => tab.path === normalizedPath);
   /** Env jump-nav is wide — stack below title on small screens so KEYS stays readable. */
   const isEnvRoute =
     pathname === "/env" || pathname.startsWith("/env/");
 
   const value = useMemo(
     () => ({
+      afterTitle,
+      end,
       setAfterTitle,
       setEnd,
       setTitle: setTitleOverride,
     }),
-    [],
+    [afterTitle, end],
   );
 
   return (
     <PageHeaderContext.Provider value={value}>
       <div className="flex min-h-0 w-full min-w-0 flex-1 flex-col overflow-hidden">
-        <header
+        {!hasMasthead && <header
           className={cn(
-            (isOverviewRoute || isChatRoute || hasOwnPageHeading) && "hidden",
+            (isOverviewRoute || isChatRoute) && "hidden",
             "indra-page-header",
             "z-1 w-full shrink-0",
             "box-border border-b border-current/20",
             "bg-background-base",
             // Mobile stacks title + toolbar — fixed h-14 clips content; desktop stays one row.
-            "min-h-0 overflow-x-hidden overflow-y-visible py-3 sm:h-14 sm:min-h-[3.5rem] sm:overflow-hidden sm:py-0",
+            "min-h-0 py-2.5",
           )}
           role="banner"
         >
@@ -122,7 +126,7 @@ export function PageHeaderProvider({
               </div>
             ) : null}
           </div>
-        </header>
+        </header>}
 
         <main
           className={cn(
