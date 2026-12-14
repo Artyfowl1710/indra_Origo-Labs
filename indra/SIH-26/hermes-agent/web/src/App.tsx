@@ -1,3 +1,5 @@
+import { StitchPageMasthead } from "@/components/StitchPageMasthead";
+import { resolvePageDescription, resolvePageTitle } from "@/lib/resolve-page-title";
 import {
   lazy,
   Suspense,
@@ -13,7 +15,6 @@ import {
 } from "react";
 import { BRAND, BRAND_LABELS } from "@/config/brand";
 import { OrigoMark } from "@/components/OrigoMark";
-import { AmbientCity } from "@/components/AmbientCity";
 import { createPortal } from "react-dom";
 import {
   Routes,
@@ -309,7 +310,7 @@ const BUILTIN_NAV_REST: NavItem[] = [
   {
     path: "/sessions",
     labelKey: "sessions",
-    label: "Projects",
+    label: "Sessions",
     icon: MessageSquare,
   },
   { path: "/files", label: "Knowledge", icon: FolderOpen },
@@ -432,6 +433,21 @@ function partitionSidebarNav(
   return { coreItems, pluginItems };
 }
 
+// These pages already place their own banner alongside page-specific controls.
+const PAGES_WITH_MASTHEAD = new Set([
+  "/models", "/sessions", "/files", "/logs", "/skills", "/config",
+  "/auto-routing", "/sandbox", "/system", "/channels",
+]);
+
+function DashboardRouteMasthead({ path }: { path: string }) {
+  const { t } = useI18n();
+  const description = resolvePageDescription(path);
+  if (!description || PAGES_WITH_MASTHEAD.has(path)) return null;
+
+  const title = resolvePageTitle(path, t, []);
+  return <StitchPageMasthead title={title} description={description} />;
+}
+
 function buildRoutes(
   builtinRoutes: Record<string, ComponentType>,
   manifests: PluginManifest[],
@@ -466,7 +482,25 @@ function buildRoutes(
         element: <PluginPage name={om.name} />,
       });
     } else {
-      routes.push({ key: `builtin:${path}`, path, element: <Component /> });
+      const usesManagementStyle = [
+        "/plugins", "/channels", "/env", "/mcp", "/cron",
+        "/webhooks", "/profiles", "/profiles/new", "/pairing",
+      ].includes(path);
+      routes.push({
+        key: `builtin:${path}`,
+        path,
+        element: usesManagementStyle ? (
+          <div className="stitch-page indra-management-page">
+            <DashboardRouteMasthead path={path} />
+            <Component />
+          </div>
+        ) : (
+          <>
+            <DashboardRouteMasthead path={path} />
+            <Component />
+          </>
+        ),
+      });
     }
   }
 
@@ -631,7 +665,6 @@ export default function App() {
     >
       <SelectionSwitcher />
       <FirstRunMemory />
-      <AmbientCity />
 
       <div
         aria-hidden

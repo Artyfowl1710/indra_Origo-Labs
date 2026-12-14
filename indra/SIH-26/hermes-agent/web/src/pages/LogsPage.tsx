@@ -1,3 +1,4 @@
+import { StitchPageMasthead } from "@/components/StitchPageMasthead";
 import {
   useEffect,
   useLayoutEffect,
@@ -17,7 +18,6 @@ import { Label } from "@nous-research/ui/ui/components/label";
 import { useI18n } from "@/i18n";
 import { usePageHeader } from "@/contexts/usePageHeader";
 import { PluginSlot } from "@/plugins";
-import { StitchPageMasthead } from "@/components/StitchPageMasthead";
 import { AuditEvent } from "@/components/AuditEvent";
 import { ProvenancePanel } from "@/components/ProvenancePanel";
 
@@ -139,12 +139,12 @@ export default function LogsPage() {
   return (
     <div className="stitch-page stitch-activity-page flex min-w-0 max-w-full flex-col gap-4">
       <PluginSlot name="logs:top" />
-      <ProvenancePanel />
       <StitchPageMasthead
         section="AUDIT TRAIL"
         title="See what happened."
         description="Follow operational events, filter signals, and expand any row to inspect the original log entry."
       />
+      <ProvenancePanel />
       <div
         role="toolbar"
         aria-label={t.logs.title}

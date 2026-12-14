@@ -1,3 +1,4 @@
+import { registerChatModelSwitch } from "@/lib/active-chat-model";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
 import { ArrowUp, Brain, Check, ChevronDown, ChevronLeft, ChevronRight, CircleCheck, Code2, Eye, FileCode, FileSpreadsheet, FileText, Headphones, HelpCircle, Lightbulb, Mic, MicOff, MessageSquarePlus, Paperclip, Presentation, Send, Settings, ShieldAlert, Sparkles, Square, Terminal, Wrench, X } from "lucide-react";
@@ -5,7 +6,6 @@ import { GatewayClient, type GatewayEvent } from "@/lib/gatewayClient";
 import { api } from "@/lib/api";
 import { ChatSessionList } from "@/components/ChatSessionList";
 import { ModelPickerDialog } from "@/components/ModelPickerDialog";
-import { ModelReloadConfirm } from "@/components/ModelReloadConfirm";
 import { useProfileScope } from "@/contexts/useProfileScope";
 import { Markdown } from "@/components/Markdown";
 import { ArtifactViewerModal } from "@/components/ArtifactViewerModal";
@@ -170,7 +170,6 @@ export default function ConversationPage({ isActive = true }: { isActive?: boole
   const [storedSessionId,setStoredSessionId]=useState("");
   const [goalNotice,setGoalNotice]=useState("");
   const [recordVoice,setRecordVoice]=useState<((entries:RecordInput[])=>Promise<void>)|undefined>();
-  const [pendingReloadModel, setPendingReloadModel] = useState<string | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [recording, setRecording] = useState(false);
   const [pendingApproval, setPendingApproval] = useState<PendingApproval | null>(null);
@@ -518,10 +517,25 @@ export default function ConversationPage({ isActive = true }: { isActive?: boole
   }, [pendingClarify]);
 
   const applyModel = useCallback(async ({ provider, model, confirmExpensiveModel }: { provider: string; model: string; confirmExpensiveModel?: boolean }) => {
-    const result = await api.setModelAssignment({ scope: "main", provider, model, confirm_expensive_model: confirmExpensiveModel }, scopedProfile);
-    if (!result.confirm_required) setPendingReloadModel(model);
+    const client = clientRef.current;
+    const id = sessionRef.current;
+    if (!client || !id) throw new Error("The chat is disconnected. Reconnect and try again.");
+    const result = await client.request<{ confirm_required?: boolean; confirm_message?: string; deferred?: boolean; value?: string }>("config.set", {
+      session_id: id, key: "model", value: `${model} --provider ${provider}`,
+      confirm_expensive_model: confirmExpensiveModel,
+    });
+    if (sessionRef.current === id && !result.confirm_required && !result.deferred) setCurrentModel(result.value || model);
     return result;
-  }, [scopedProfile]);
+  }, []);
+
+  useEffect(() => {
+    if (!ready) return;
+    const expected = sessionRef.current;
+    return registerChatModelSwitch(scopedProfile || "", selection => {
+      if (!expected || sessionRef.current !== expected) throw new Error("The active chat changed.");
+      return applyModel(selection);
+    });
+  }, [applyModel, ready, scopedProfile]);
 
   const send = useCallback(async () => {
     const text = draft.trim();
@@ -681,7 +695,7 @@ export default function ConversationPage({ isActive = true }: { isActive?: boole
       </header>
       {/* Friendly Offline Notice for Non-Technical Users */}
       {serverStatus && !serverStatus.connected && (
-        <div className="flex items-center justify-between border-b border-amber-200 bg-amber-50/90 px-5 py-2 text-xs text-amber-950">
+        <div className="flex items-center justify-between border-b border-amber-200 bg-amber-50/90 px-5 py-2 text-xs text-inherit">
           <div className="flex items-center gap-2">
             <span className="h-2 w-2 rounded-full bg-amber-500 shrink-0" />
             <span>
@@ -691,7 +705,7 @@ export default function ConversationPage({ isActive = true }: { isActive?: boole
           <button
             type="button"
             onClick={() => setServerSettingsOpen(true)}
-            className="rounded-lg bg-amber-200 px-2.5 py-1 font-bold text-amber-950 shadow-sm hover:bg-amber-300 transition-colors"
+            className="rounded-lg bg-amber-200 px-2.5 py-1 font-bold text-inherit shadow-sm hover:bg-amber-300 transition-colors"
           >
             Connection settings →
           </button>
@@ -726,19 +740,19 @@ export default function ConversationPage({ isActive = true }: { isActive?: boole
       <div className="indra-chat-composer mx-auto w-full max-w-3xl px-4 pb-5 sm:px-8">
         {/* Interactive Action Approval Card */}
         {pendingApproval && (
-          <div className="indra-action-card indra-action-card--approval" role="alert" aria-live="assertive" data-approval-request-id={pendingApproval.requestId}>
+          <div className="indra-action-card indra-action-card--approval" style={{ background: "var(--indra-white)", color: "var(--indra-dark)", maxHeight: "45dvh", overflowY: "auto" }} role="alert" aria-live="assertive" data-approval-request-id={pendingApproval.requestId}>
             <div className="flex items-start gap-3">
               <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-500/20 text-amber-700">
                 <ShieldAlert size={20} />
               </div>
               <div className="min-w-0 flex-1">
                 <div className="flex items-center justify-between gap-2">
-                  <h3 className="text-sm font-bold text-amber-950">Action Requires Approval</h3>
+                  <h3 className="text-sm font-bold text-inherit">Action Requires Approval</h3>
                   <span className="rounded-full bg-amber-200/80 px-2 py-0.5 text-[11px] font-bold text-amber-900">
                     Security Guard
                   </span>
                 </div>
-                <p className="mt-1 text-xs text-amber-900">
+                <p className="mt-1 text-xs text-inherit">
                   {pendingApproval.description || (pendingApproval.tool ? `Agent requested to run ${pendingApproval.tool}.` : "The agent requires user authorization before proceeding:")}
                 </p>
                 {pendingApproval.command && (
@@ -751,7 +765,7 @@ export default function ConversationPage({ isActive = true }: { isActive?: boole
                   </div>
                 )}
                 {pendingApproval.reason && (
-                  <p className="mt-2 text-xs text-amber-950 font-medium">
+                  <p className="mt-2 text-xs text-inherit font-medium">
                     Note: {pendingApproval.reason}
                   </p>
                 )}
@@ -919,12 +933,11 @@ export default function ConversationPage({ isActive = true }: { isActive?: boole
           <button type="button" aria-label={recording ? "Stop voice input" : "Start voice input"} disabled={!ready} onClick={toggleVoice} className="indra-chat-tool" title="Record a voice draft; stop to transcribe with your connected speech service.">{recording ? <MicOff size={16} /> : <Mic size={16} />} {recording ? "Stop dictation" : "Dictate"}</button>
           <button type="button" aria-label={`Current model: ${currentModel || "Loading model"}. Change model`} disabled={!ready || busy} onClick={() => setModelOpen(true)} className="indra-chat-tool indra-model-button ml-auto"><span className="truncate">{currentModel || "Loading model"}</span><ChevronDown size={15} /></button>
         </div>
-        <div className="indra-composer-input flex items-end gap-2 rounded-2xl border border-[#d9dddf] bg-white p-2 shadow-sm"><textarea aria-label="Message INDRA" placeholder={ready ? "Message INDRA…" : "Connecting to INDRA…"} value={draft} disabled={!ready} rows={2} onChange={(event) => setDraft(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); void send(); } }} className="max-h-40 min-h-12 flex-1 resize-none bg-transparent px-3 py-2 outline-none" /><button type="button" aria-label={busy ? "Stop response" : "Send message"} disabled={!ready || (!busy && !draft.trim() && !attachment)} onClick={() => { if (busy) { void clientRef.current?.request("session.interrupt", { session_id: sessionRef.current }); setBusy(false); } else void send(); }} className="rounded-xl bg-[#ebf836] p-3 text-[#161b1e] disabled:opacity-40">{busy ? <Square size={18} /> : <ArrowUp size={18} />}</button></div>
+        <div className="indra-composer-input flex items-end gap-2 rounded-2xl border border-border bg-card p-2 shadow-sm"><textarea aria-label="Message INDRA" placeholder={ready ? "Message INDRA…" : "Connecting to INDRA…"} value={draft} disabled={!ready} rows={2} onChange={(event) => setDraft(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); void send(); } }} className="max-h-40 min-h-12 flex-1 resize-none bg-transparent px-3 py-2 outline-none" /><button type="button" aria-label={busy ? "Stop response" : "Send message"} disabled={!ready || (!busy && !draft.trim() && !attachment)} onClick={() => { if (busy) { void clientRef.current?.request("session.interrupt", { session_id: sessionRef.current }); setBusy(false); } else void send(); }} className="rounded-xl bg-primary p-3 text-primary-foreground disabled:opacity-40">{busy ? <Square size={18} /> : <ArrowUp size={18} />}</button></div>
         <p className="mt-2 text-center text-xs text-[#90969a]">Press Enter to send · Shift+Enter for a new line</p>
       </div>
     </section>
-    {modelOpen && <ModelPickerDialog loader={options => api.getModelOptions({profile: scopedProfile, refresh: options?.refresh})} alwaysGlobal onApply={applyModel} onClose={() => setModelOpen(false)} />}
-    <ModelReloadConfirm model={pendingReloadModel} onCancel={() => { setPendingReloadModel(null); setError("Model saved. Start a new chat to use it; this conversation still uses the previous model."); }} onConfirm={() => { window.location.href = window.location.pathname; }} />
+    {modelOpen && <ModelPickerDialog loader={options => api.getModelOptions({profile: scopedProfile, refresh: options?.refresh})} confirmInChat onApply={applyModel} onClose={() => setModelOpen(false)} />}
     <ArtifactViewerModal
       filePath={selectedArtifactPath}
       onClose={() => setSelectedArtifactPath(null)}

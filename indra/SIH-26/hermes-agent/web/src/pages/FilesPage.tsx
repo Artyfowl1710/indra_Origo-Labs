@@ -1,3 +1,4 @@
+import { StitchPageMasthead } from "@/components/StitchPageMasthead";
 import {
   useCallback,
   useEffect,
@@ -32,7 +33,6 @@ import { Spinner } from "@nous-research/ui/ui/components/spinner";
 import { Toast } from "@nous-research/ui/ui/components/toast";
 import { useToast } from "@nous-research/ui/hooks/use-toast";
 import { DeleteConfirmDialog } from "@/components/DeleteConfirmDialog";
-import { StitchPageMasthead } from "@/components/StitchPageMasthead";
 import { usePageHeader } from "@/contexts/usePageHeader";
 import { api } from "@/lib/api";
 import type { ManagedFileEntry, ManagedFilesResponse } from "@/lib/api";
@@ -254,7 +254,6 @@ export default function FilesPage() {
 
   return (
     <div className="stitch-page stitch-knowledge-page flex min-w-0 max-w-full flex-col gap-4">
-      <KnowledgeStudio />
       <Toast toast={toast} />
       <PluginSlot name="files:top" />
       <StitchPageMasthead
@@ -263,6 +262,7 @@ export default function FilesPage() {
         description="Browse files, upload source material, and keep your workspace organized."
         meta={listing ? <span>{listing.entries.length} ITEMS</span> : undefined}
       />
+      <KnowledgeStudio />
       <input
         ref={fileInputRef}
         type="file"

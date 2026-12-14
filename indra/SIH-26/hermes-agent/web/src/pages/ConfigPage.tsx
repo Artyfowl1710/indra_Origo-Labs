@@ -1,3 +1,4 @@
+import { StitchPageMasthead } from "@/components/StitchPageMasthead";
 import { useEffect, useLayoutEffect, useRef, useState, useMemo } from "react";
 import {
   Code,
@@ -51,7 +52,6 @@ import { Badge } from "@nous-research/ui/ui/components/badge";
 import { useI18n } from "@/i18n";
 import { usePageHeader } from "@/contexts/usePageHeader";
 import { PluginSlot } from "@/plugins";
-import { StitchPageMasthead } from "@/components/StitchPageMasthead";
 
 /* ------------------------------------------------------------------ */
 /*  Helpers                                                            */

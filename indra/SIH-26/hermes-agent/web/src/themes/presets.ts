@@ -105,7 +105,7 @@ export const swissTheme: DashboardTheme = {
     card:                  "#FFFFFF",
     cardForeground:        "#000000",
     primary:               "#FF3000",
-    primaryForeground:     "#FFFFFF",
+    primaryForeground:     "#101218",
     secondary:             "#F2F2F2",
     secondaryForeground:   "#000000",
     muted:                 "#F2F2F2",
@@ -359,7 +359,7 @@ export const industrialTheme: DashboardTheme = {
   colorOverrides: {
     /* Safety-orange / Braun red — the "emergency-stop button" of the palette */
     primary:             "#ff4757",
-    primaryForeground:   "#ffffff",
+    primaryForeground:   "#101218",
     ring:                "#ff4757",
     /* Card surface = chassis colour; depth comes from shadows only */
     card:                "#e0e5ec",

@@ -185,6 +185,11 @@ def _get_models_analytics(days: int = 30, profile: Optional[str] = None):
         with _profile_scope(profile):
             for row in result["models"]:
                 row["capabilities"]=_model_capabilities(row["provider"],row["model"])
+            from hermes_constants import get_hermes_home
+            from hermes_cli.context_savings import recorded_context_savings
+            result["context_savings"] = recorded_context_savings(
+                get_hermes_home() / "logs", time.time() - days * 86400
+            )
         return {**result,"period_days":days}
     finally:
         db.close()

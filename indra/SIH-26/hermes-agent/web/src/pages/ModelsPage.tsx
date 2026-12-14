@@ -1,3 +1,5 @@
+import { StitchPageMasthead } from "@/components/StitchPageMasthead";
+import { activeChatModelSwitch } from "@/lib/active-chat-model";
 import { useCallback, useEffect, useLayoutEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import {
@@ -29,7 +31,6 @@ import {
   shouldCloseOuterModalOnEscape,
 } from "@/lib/dashboard-modal-shell";
 import { formatTokenCount } from "@/lib/format";
-import { StitchPageMasthead } from "@/components/StitchPageMasthead";
 import { Button } from "@nous-research/ui/ui/components/button";
 import { Spinner } from "@nous-research/ui/ui/components/spinner";
 import { Stats } from "@nous-research/ui/ui/components/stats";
@@ -45,7 +46,6 @@ import {UsageCoverage} from "@/components/UsageCoverage";
 import {recordedTotal} from "@/lib/recorded-usage";
 import {useProfileScope} from "@/contexts/useProfileScope";
 import { ModelPickerDialog } from "@/components/ModelPickerDialog";
-import { ModelReloadConfirm } from "@/components/ModelReloadConfirm";
 
 const PERIODS = [
   { label: "7d", days: 7 },
@@ -942,13 +942,12 @@ function ModelSettingsPanel({
   refreshKey: number;
   onSaved(): void;
 }) {
+  const { profile } = useProfileScope();
+  const chatSwitch = activeChatModelSwitch(profile || "");
   const [auxModalOpen, setAuxModalOpen] = useState(false);
   const [moaModalOpen, setMoaModalOpen] = useState(false);
   const [moa, setMoa] = useState<MoaConfigResponse | null>(null);
   const [picker, setPicker] = useState<PickerTarget | null>(null);
-  const [pendingReloadModel, setPendingReloadModel] = useState<string | null>(
-    null,
-  );
 
   const mainProv = aux?.main.provider ?? "";
   const mainModel = aux?.main.model ?? "";
@@ -1077,9 +1076,11 @@ function ModelSettingsPanel({
           <ModelPickerDialog
             key={`picker-${refreshKey}`}
             loader={api.getModelOptions}
-            alwaysGlobal
-            title="Set Main Model"
+            alwaysGlobal={!chatSwitch}
+            confirmInChat={!!chatSwitch}
+            title={chatSwitch ? "Switch chat model" : "Set default model for future chats"}
             onApply={async ({ provider, model, confirmExpensiveModel }) => {
+              if (chatSwitch) return chatSwitch({ provider, model, confirmExpensiveModel });
               const result = await applyAssignment({
                 confirmExpensiveModel,
                 scope: "main",
@@ -1087,9 +1088,6 @@ function ModelSettingsPanel({
                 provider,
                 model,
               });
-              if (!result.confirm_required) {
-                setPendingReloadModel(model.split("/").slice(-1)[0]);
-              }
               return result;
             }}
             onClose={() => setPicker(null)}
@@ -1105,10 +1103,7 @@ function ModelSettingsPanel({
           />
         )}
 
-        <ModelReloadConfirm
-          model={pendingReloadModel}
-          onCancel={() => setPendingReloadModel(null)}
-        />
+
         {moaModalOpen && moa && (
           <MoaModelsModal
             config={moa}
@@ -1310,6 +1305,35 @@ function ScopedModelsPage({profile}:{profile:string}) {
         )}
       </div>
 
+      {data && showTokens && (
+        <section className="indra-usage-coverage" aria-label="Context token savings">
+          <h2>Context token savings</h2>
+          <p>Estimated from completed micro-compaction passes in retained logs. Includes local and cloud models when recorded.</p>
+          {data.context_savings?.length ? (
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead><tr>
+                  <th scope="col" className="text-left">Model</th>
+                  <th scope="col">Without compaction</th>
+                  <th scope="col">With Indra</th>
+                  <th scope="col">Estimated tokens saved</th>
+                  <th scope="col">Passes</th>
+                </tr></thead>
+                <tbody>{data.context_savings.map(row => (
+                  <tr key={row.model}>
+                    <th scope="row" className="text-left">{row.model}</th>
+                    <td className="text-center">{row.before.toLocaleString()}</td>
+                    <td className="text-center">{row.after.toLocaleString()}</td>
+                    <td className="text-center">{(row.before - row.after).toLocaleString()}</td>
+                    <td className="text-center">{row.passes.toLocaleString()}</td>
+                  </tr>
+                ))}</tbody>
+              </table>
+            </div>
+          ) : <p>No compaction measurements available for this period.</p>}
+          <p>Each pass compares the same context before and after compaction. Figures exclude summarization overhead and may include overlapping context across passes.</p>
+        </section>
+      )}
       {data&&showTokens&&<UsageCoverage coverage={data.coverage} totals={data.totals} tasks={data.by_task}/>}
       {loading && !data && (
         <div className="flex items-center justify-center py-24">
