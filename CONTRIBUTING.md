@@ -16,7 +16,7 @@ Use a fresh test profile. Preserve loopback defaults, project folder scopes, app
 
 Dependency changes need matching lockfile updates and runtime validation. Model compatibility reports should identify the path actually tested. Check appearance changes in light, teal and ember themes, including keyboard access and readable contrast.
 
-Keep the product name Indra, by Origo Labs. Preserve upstream notices and compatibility identifiers, and explain which work is inherited. The [attribution record](NOTICE.md) and [development history](HACKATHON.md) describe the existing foundation.
+Keep the product name Indra, by Origo Labs. Preserve upstream notices and compatibility identifiers, and explain which work is inherited. The [attribution record](NOTICE.md) describes the existing foundation.
 
 ## Check the change
 
