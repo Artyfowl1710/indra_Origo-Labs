@@ -30,7 +30,7 @@
 
 Branding follow-up: product-facing identity is Indra, built by Origo Labs. See [BRANDING_UPDATE.md](docs/BRANDING_UPDATE.md) for compatibility exclusions, default-persona migration and verification. Product regression: 241 tests/two skips; focused core: 120 tests/one skip; frontend: 20 tests; native renderer: four checks; build and required validation passed.
 
-Current workspace update (31 October 2026): see [WORKSPACE_UPGRADE.md](docs/WORKSPACE_UPGRADE.md) for the animated city start page, Origo Labs branding, theme and voice UI fixes, offline Knowledge, project grants, artifact previews, explicit memory and signed provenance. Current checks: 241 product tests with two skips; 49 focused backend tests; 18 frontend tests; 10 native UI checks; production build and required validation passed. A real local Qwen retrieval/memory probe passed, with imperfect citation placement recorded in the update. The original SIH source folder remains unchanged. These checks do not constitute independent security certification or clean-machine installer acceptance.
+Current workspace update (31 October 2026): see [WORKSPACE_UPGRADE.md](docs/WORKSPACE_UPGRADE.md) for the animated city start page, Origo Labs branding, theme and voice UI fixes, offline Knowledge, project grants, artifact previews, explicit memory and signed provenance. Current checks: 241 product tests with two skips; 49 focused backend tests; 18 frontend tests; 10 native UI checks; production build and required validation passed. A real local Qwen retrieval/memory probe passed, with imperfect citation placement recorded in the update. These checks do not constitute independent security certification or clean-machine installer acceptance.
 
 ## Documentation and packaging update
 

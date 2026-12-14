@@ -1,6 +1,6 @@
 # Indra Origo product acceptance ledger
 
-Active goal: turn the user's customized Indra foundation into a polished, installable local-first workstation with automatic multimodal routing, optional cloud inference, voice, a mobile companion, and useful verified agent workflows. This ledger retains the full requested scope; no subsection alone proves completion. The original SIH-26-main folder remains read-only.
+Active goal: turn the user's customized Indra foundation into a polished, installable local-first workstation with automatic multimodal routing, optional cloud inference, voice, a mobile companion, and useful verified agent workflows. This ledger retains the full requested scope; no subsection alone proves completion.
 
 ## Required evidence
 
@@ -43,7 +43,7 @@ Voice UI now restricts device speech to localService voices, describes configure
 
 2026-10-31 crash-recovery increment: added strict Windows job containment and explicit assignment of owned model/sharing children by their existing creation handles. Corrected HANDLE ABI declarations in the copied process-identity helper while preserving default behavior for existing callers. Initial crash probes exposed missing implicit child membership; real native fixtures now verify membership, abrupt and normal owner death, breakaway rejection and unrelated-process survival. A real isolated signed CPU llama.cpp crash probe passed (server reaped, health closed, unrelated fixture alive). Sixteen routing/lifecycle tests, seven sharing tests, three real Windows containment tests and 29 imported process regressions passed. Actual phone testing remains deferred; no active sharing/auth settings were changed. See RUNTIME_PROCESS_OWNERSHIP.md. Full product acceptance remains open.
 
-Crash-recovery final gates: 225 Origo regression tests passed with two skips; compilation, extension validation, legacy/desktop JavaScript syntax, native IPC tests and PowerShell fixture syntax passed. The source-reference baseline verification was run separately against SIH-26-main; no baseline file changed. This does not close the other product acceptance requirements.
+Crash-recovery final gates: 225 Origo regression tests passed with two skips; compilation, extension validation, legacy/desktop JavaScript syntax, native IPC tests and PowerShell fixture syntax passed. This does not close the other product acceptance requirements.
 
 2026-10-31 file-access correction and document safety: the current `indra-auto-home` profile explicitly selects the local terminal backend. An isolated synthetic fixture read through real registry dispatch succeeded, and its catalog exposes read_file/write_file/patch/search_files. This supersedes the earlier Docker-only availability diagnosis for this profile; it does not prove the model's greeting-to-file-task behavior or establish a selected-workspace authorization boundary. No backend configuration was changed by this check. Evidence: ignored `data/test-results/current-file-probe.json`.
 

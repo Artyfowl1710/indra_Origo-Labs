@@ -1,5 +1,5 @@
 {
-  "tracked_files_at_inventory": 12754,
+  "tracked_files_at_inventory": 12794,
   "top_level_file_counts": {
     ".env.example": 1,
     ".gitattributes": 1,
@@ -20,9 +20,9 @@
     "android": 14,
     "app": 28,
     "docker": 1,
-    "docs": 98,
+    "docs": 102,
     "examples": 21,
-    "indra": 12393,
+    "indra": 12401,
     "origo-desktop": 32,
     "origo_runtime": 17,
     "packaging": 6,

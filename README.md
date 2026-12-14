@@ -166,7 +166,7 @@ Real agent work spans hours, restarts, and rate-limit switches. Phase 4A elimina
 - **Orphan Tool-Call Closure:** If a crash or restart interrupts a tool call mid-turn, `close_or_drop_orphan_tool_calls()` closes dangling calls cleanly instead of poisoning the conversation history.
 - **Same-Session Restart Hydration:** `app/main.py` (`_hydrate_history()`) automatically reloads prior turns from `state.db` when a restarted client reconnects to an existing `conversation_id`.
 - **Non-Thinking Model Support:** Outbound `reasoning` / `thinking` request parameters are strictly gated behind an explicit `supports_reasoning` capability flag (default `False`), allowing fast non-thinking cloud and local Ollama models to execute chat and tool calls cleanly without synthesizing fake reasoning blocks.
-- **Trusted Workspace Reads:** `agent/file_safety.py` whitelists resolved workspace source trees (`app/`, `indra/SIH-26/hermes-agent/`, `tests/`, `docs/`) strictly **after** credential denials (`.env*`, `auth.json`, token files remain unconditionally blocked).
+- **Trusted Workspace Reads:** `agent/file_safety.py` whitelists resolved workspace source trees (`app/`, the integrated agent/workbench, `tests/`, `docs/`) strictly **after** credential denials (`.env*`, `auth.json`, token files remain unconditionally blocked).
 
 *Verified by `11/11` dedicated unit tests in `tests/test_phase4a.py`.*
 

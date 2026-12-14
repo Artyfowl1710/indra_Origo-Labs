@@ -23,7 +23,7 @@ Tests: **60/60 targeted OK (1 skipped)** — `tests.test_phase{1_reliability,2_s
 - `agent/session_sanitize.py` (+ `app/` mirror): provider-neutral strip of foreign reasoning on non-thinking targets AND switch/hydrate boundaries; orphan tool-call close/drop.
 - Capability gate default-False in `agent/reasoning_params.py`; transport strip in `agent/transports/chat_completions.py`; `switch_model` boundary flag.
 - `app/main.py:_hydrate_history()` — same-session resume from state.db after dashboard restart.
-- `agent/file_safety.py`: trusted workspace prefixes (`app/`, `indra/SIH-26/hermes-agent/`, `tests/`, `docs/`) after credential denies (deny always wins).
+- `agent/file_safety.py`: trusted workspace prefixes (`app/`, the integrated agent/workbench, `tests/`, `docs/`) after credential denies (deny always wins).
 
 ## Phase 4C — Local Org RAG + RBAC + personal_temp
 - `app/rag_acl.py`: path-prefix tiers (`read_allowed` / `execute_without_view` / `denied`), fail-closed default when rules exist, legacy read-all when none; `sanitize_session_id` traversal-proof.
