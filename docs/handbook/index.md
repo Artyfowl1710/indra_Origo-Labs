@@ -21,7 +21,7 @@ The desktop and document index run locally. You can connect a hosted provider or
 4. Ask the agent to inspect requirements, propose a plan and establish the failing test baseline.
 5. Review the proposed work, inspect generated artifacts and run the example verifier.
 
-The [recorded demo walkthrough](judges.md) gives the exact checkout task and prompt. It uses fictional files and includes a completed snapshot for comparison. The [demo recording](https://github.com/Artyfowl1710/indra_Origo-Labs/releases/download/v1.8.0-rc.1/Indra-real-footage-3min.mp4) uses actual product footage with synthetic narration. [Test evidence](evidence.md) records which workflows have been exercised.
+The [recorded demo walkthrough](walkthrough.md) gives the exact checkout task and prompt. It uses fictional files and includes a completed snapshot for comparison. The [demo recording](https://github.com/Artyfowl1710/indra_Origo-Labs/releases/download/v1.8.0-rc.1/Indra-real-footage-3min.mp4) uses actual product footage with narration. [Test evidence](evidence.md) records which workflows have been exercised.
 
 ## Build and contribute
 

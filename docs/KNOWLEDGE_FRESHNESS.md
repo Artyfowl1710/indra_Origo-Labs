@@ -38,4 +38,4 @@ Run the reproducible offline retrieval fixture:
 
 On this machine, 13 synthetic documents and nine English queries (three repetitions each) produced recall@3 **1.0**, reciprocal rank **1.0**, precision@3 **0.3704**, median query time **18.63 ms**, and a maximum context of **858 characters**. The fixture refused all socket connections, used the resident offline MiniLM encoder, and excluded retired, future and poisoned sources. Low precision reflects returning three passages when most questions have one labelled relevant source. These results do not establish large-library, multilingual or general answer quality; character counts are not model token counts.
 
-Local evidence is under `data/test-results/knowledge-lifecycle-*`, `knowledge-freshness-agent-live.json` and `offline-knowledge-benchmark.json`. Broader acceptance remains in [the product ledger](PRODUCT_GOAL_ACCEPTANCE.md).
+Local evidence is under `data/test-results/knowledge-lifecycle-*`, `knowledge-freshness-agent-live.json` and `offline-knowledge-benchmark.json`.

@@ -1,6 +1,6 @@
 # Indra Origo product acceptance ledger
 
-Active goal: turn the user's customized Indra foundation into a polished, installable local-first workstation with automatic multimodal routing, optional cloud inference, voice, a mobile companion, and useful verified agent workflows. Submission date: 3 November 2026; time unspecified. This ledger retains the full requested scope; no subsection alone proves completion. The original SIH-26-main folder remains read-only.
+Active goal: turn the user's customized Indra foundation into a polished, installable local-first workstation with automatic multimodal routing, optional cloud inference, voice, a mobile companion, and useful verified agent workflows. This ledger retains the full requested scope; no subsection alone proves completion. The original SIH-26-main folder remains read-only.
 
 ## Required evidence
 

@@ -1,6 +1,6 @@
 # Atlas Checkout — Indra recording fixture
 
-An intentionally buggy, fictional checkout library for a real agent demonstration. This sample is not a production payment system and is not the hackathon entry itself. The entry is Indra's newly developed Meta-powered workflow around it.
+An intentionally buggy, fictional checkout library for an Indra workflow demonstration. This sample is not a production payment system.
 
 Requirements: Python 3.10+; standard library only.
 

@@ -10,5 +10,5 @@
 - The phone recording is a separate task. Its dependency SSL failure limits execution claims for the generated program.
 - Provenance signatures detect some changes; they do not prove complete capture, trusted time or a non-compromised host.
 - Optional integrations and all imported framework tests have not all been independently exercised for this release.
-- The three-minute film uses synthetic narration and edited product recordings. Performance evaluation requires a separately controlled benchmark.
+- The product film uses narration and edited product recordings. Performance evaluation requires a separately controlled benchmark.
 - Earlier prototype documentation is retained for history and should not override this handbook's native app instructions.

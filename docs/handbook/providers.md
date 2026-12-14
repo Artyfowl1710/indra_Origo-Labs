@@ -3,7 +3,7 @@
 
 ## Hosted models
 
-Use Keys to add the provider's credential; use Models to select a model. The recorded configuration uses Baseten with `meta-models/muse-spark-open-1026`. OpenRouter and other configured providers have their own credentials and discovery endpoints. A provider's current model list, permissions, pricing and quotas are authoritative. A model appearing in a catalog does not guarantee account access or free usage.
+Use Keys to add the provider's credential; use Models to select a model. OpenRouter, hosted providers and local-compatible servers have their own credentials and discovery endpoints. A provider's current model list, permissions, pricing and quotas are authoritative. A model appearing in a catalog does not guarantee account access or free usage.
 
 Refresh the catalog after adding a key or changing an endpoint. Catalog caches reduce repeated discovery calls; stale entries can remain until refreshed. Capability labels distinguish text, image and other supported streams when provider metadata is available. Unknown metadata should not be treated as a confirmed capability.
 

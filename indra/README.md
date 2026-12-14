@@ -20,7 +20,7 @@ Indra operates seamlessly without internet access using built-in local tools:
 - **Dynamic Routing**: Automatically maps tasks to the best local model. For example, `indra-auto` (Qwen) handles tool execution and logic, while `indra-writer` (Gemma) or `indra-hermes` handles creative generation.
 - **Obsidian Vault Integration (Local RAG)**: Instead of a heavy vector database, Indra uses file-based retrieval. It natively navigates your `MyVault` folder, reads your markdown/PDF documents into its context window, and acts as a "Second Brain" to answer questions based strictly on your private data.
 
-## 2. One-Click Installation (Judges/Hackathon Mode)
+## 2. One-Click Installation
 
 We have engineered a fully automated installer that will set up the entire ecosystem, download the required offline LLMs, embed the API keys, and configure the environment without any manual intervention.
 
