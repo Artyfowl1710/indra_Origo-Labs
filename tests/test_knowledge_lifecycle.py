@@ -6,8 +6,8 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from app.rag import RAGEngine
-from app.knowledge_lifecycle import digest, review, source_preview
+from origo_runtime.rag import RAGEngine
+from origo_runtime.knowledge_lifecycle import digest, review, source_preview
 from origo_runtime.workspace import Workspace
 
 

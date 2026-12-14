@@ -70,7 +70,7 @@ def validate_payload(tool_name: str, args: Any, schema: Optional[dict]) -> Optio
             "hint": CHUNK_HINT if required else "Re-emit the call with a JSON object matching the schema.",
         }
     missing = [k for k in required if k not in args]
-    empty = [k for k in required if k in args and args[k] in (None, "", {}, [])]
+    empty = [k for k in required if k in args and (args[k] in (None, "", {}, []) or (isinstance(args[k], str) and not args[k].strip()))]
     problems = []
     if missing:
         problems.append(f"missing required field(s): {', '.join(missing)}")

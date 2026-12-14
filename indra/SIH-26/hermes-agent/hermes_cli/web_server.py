@@ -654,6 +654,27 @@ async def _token_auth_seam(request: Request, call_next):
     + ``token_authenticated`` so downstream gates skip enforcement. Non-token
     routes pass through untouched.
     """
+    if request.url.path.startswith("/api/peers/rpc/"):
+        try:
+            from hermes_cli.config import get_hermes_home
+            from hermes_cli.web_server_profiles import _profile_scope
+            from origo_runtime.peers import verify_inbound_peer_headers
+
+            profile = request.query_params.get("profile")
+            with _profile_scope(profile):
+                consume = request.url.path.endswith("/ping")
+                principal = verify_inbound_peer_headers(
+                    Path(get_hermes_home()),
+                    request.headers,
+                    consume_use=consume,
+                )
+            if principal is not None:
+                request.state.token_authenticated = True
+                request.state.peer_principal = principal
+                request.state.session = principal
+                return await call_next(request)
+        except Exception:
+            pass
     from hermes_cli.dashboard_auth.token_auth import token_auth_middleware
     return await token_auth_middleware(request, call_next)
 
@@ -941,11 +962,15 @@ from hermes_cli.web_routers import (  # noqa: E402
     indra_settings as _indra_settings_routes,
     indra_workspace as _indra_workspace_routes,
     indra_voice as _indra_voice_routes,
+    nexus as _nexus_routes,
+    peers as _peers_routes,
 )
 
 app.include_router(_indra_settings_routes.router)
 app.include_router(_indra_workspace_routes.router)
 app.include_router(_indra_voice_routes.router)
+app.include_router(_nexus_routes.router)
+app.include_router(_peers_routes.router)
 app.include_router(_files_routes.router)
 app.include_router(_git_routes.router)
 app.include_router(_local_models_routes.router)

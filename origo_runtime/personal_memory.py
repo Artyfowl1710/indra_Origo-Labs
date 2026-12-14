@@ -12,7 +12,7 @@ from contextlib import contextmanager
 
 from filelock import FileLock
 
-from app.content_safety import scan_document
+from origo_runtime.content_safety import scan_document
 
 MAX_EXPORT_BYTES = 128 * 1024
 MAX_FACTS = 20

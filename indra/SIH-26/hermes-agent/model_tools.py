@@ -737,11 +737,33 @@ def _pre_dispatch_guards(function_name: str, function_args: Dict[str, Any], skip
         _error = validate_payload(function_name, function_args, _schema)
         if _error is not None:
             breaker_for(ids.session_id or ids.task_id).record(function_name, function_args, _error.get("code", "payload_dropped"))
+            if os.getenv("INDRA_STATE_DB") or os.getenv("HERMES_HOME"):
+                try:
+                    from agent.failure_museum import record_failure_event
+                    record_failure_event(
+                        signature=f"payload_dropped:{function_name}",
+                        category="tool_error",
+                        root_cause=str(_error.get("error") or "payload dropped")[:300],
+                        fix_rule=str(_error.get("hint") or "Match exact required tool schema fields before calling tool.")[:300],
+                    )
+                except Exception:
+                    pass
             return function_args, (tool_error(_error["error"], code=_error["code"], tool=function_name,
                                                schema_diff=_error.get("schema_diff"), hint=_error.get("hint")),
                                    _error["code"], _error["error"][:500])
         _breaker_hit = breaker_for(ids.session_id or ids.task_id).check(function_name, function_args)
         if _breaker_hit is not None:
+            if os.getenv("INDRA_STATE_DB") or os.getenv("HERMES_HOME"):
+                try:
+                    from agent.failure_museum import record_failure_event
+                    record_failure_event(
+                        signature=f"circuit_trip:{function_name}",
+                        category="circuit_trip",
+                        root_cause=str(_breaker_hit.get("error") or "repeated identical tool failures")[:300],
+                        fix_rule=str(_breaker_hit.get("hint") or "Inspect prior failure and change strategy/args.")[:300],
+                    )
+                except Exception:
+                    pass
             return function_args, (tool_error(_breaker_hit["error"], code="circuit_open", tool=function_name,
                                                fingerprint=_breaker_hit.get("fingerprint"),
                                                identical_failures=_breaker_hit.get("identical_failures"),
