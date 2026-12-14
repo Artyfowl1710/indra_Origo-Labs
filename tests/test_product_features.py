@@ -181,6 +181,21 @@ if __name__ == "__main__":
     unittest.main()
 
 class TaskGraphApiTests(unittest.TestCase):
+    def setUp(self):
+        self.old_store = main_module.store
+        self.old_data_dir = os.environ.get("INDRA_DATA_DIR")
+        self.temp = tempfile.TemporaryDirectory()
+        os.environ["INDRA_DATA_DIR"] = self.temp.name
+        main_module.store = Store()
+
+    def tearDown(self):
+        main_module.store = self.old_store
+        if self.old_data_dir is None:
+            os.environ.pop("INDRA_DATA_DIR", None)
+        else:
+            os.environ["INDRA_DATA_DIR"] = self.old_data_dir
+        self.temp.cleanup()
+
     def test_task_graph_api_rejects_cycles_before_model_use(self):
         from fastapi.testclient import TestClient
         from app.main import app

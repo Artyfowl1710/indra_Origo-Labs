@@ -110,3 +110,136 @@ def emit_evidence(run: dict, files: list[str], workspace: Path, out_name: str = 
     tmp.write_text(report, encoding="utf-8")
     os.replace(tmp, out)
     return out
+
+
+def compute_harness_level_score(
+    *,
+    verified_runs: int = 0,
+    total_runs: int = 0,
+    mistakes_prevented: int = 0,
+    rbac_blocks: int = 0,
+    avg_tokens_per_sec: float = 0.0,
+    skeptic_catches: int = 0,
+) -> dict[str, Any]:
+    """Compute a deterministic 0-100 Harness Level score across reliability and speed signals."""
+    verify_rate = (verified_runs / total_runs) if total_runs > 0 else 1.0
+    reliability_pts = round(verify_rate * 45.0, 1)
+    prevention_pts = round(min(20.0, mistakes_prevented * 4.0 + skeptic_catches * 2.0), 1)
+    security_pts = round(min(15.0, rbac_blocks * 3.0 if rbac_blocks > 0 else 10.0), 1)
+    speed_pts = round(min(20.0, (avg_tokens_per_sec / 1200.0) * 20.0), 1) if avg_tokens_per_sec > 0 else 0.0
+    total_score = min(100, int(round(reliability_pts + prevention_pts + security_pts + speed_pts)))
+    tier = (
+        "Sovereign Apex" if total_score >= 85
+        else "Verified Production" if total_score >= 65
+        else "Guarded Active" if total_score >= 40
+        else "Bootstrap"
+    )
+    return {
+        "score": total_score,
+        "tier": tier,
+        "breakdown": {
+            "verification": reliability_pts,
+            "prevention": prevention_pts,
+            "rbac_security": security_pts,
+            "nexus_speed": speed_pts,
+        },
+    }
+
+
+def build_proof_card(
+    *,
+    task_title: str,
+    verdict: str = "VERIFIED",
+    confidence: str = "HIGH",
+    tests_passed: int = 0,
+    tests_total: int = 0,
+    tokens_per_sec: float = 0.0,
+    ttft_ms: float = 0.0,
+    cost_usd: float = 0.0,
+    savings_usd: float = 0.0,
+    mistakes_prevented: int = 0,
+    rbac_leaks_blocked: int = 0,
+    artifact_files: list[str] | None = None,
+    workspace: Path | None = None,
+    run_id: str = "",
+    provider: str = "fireworks",
+    model: str = "",
+    evidence_checked: list[str] | None = None,
+    issues: list[str] | None = None,
+    is_mock: bool = False,
+) -> dict[str, Any]:
+    """Generate a compact Shareable Proof Card (JSON + plain-ASCII Markdown) with SHA-256 receipt."""
+    ws = Path(workspace).resolve() if workspace else None
+    artifact_hashes: list[dict[str, Any]] = []
+    if ws and artifact_files:
+        for rel in artifact_files[:30]:
+            p = (ws / rel).resolve()
+            try:
+                if p.is_file() and (ws in p.parents or p == ws):
+                    artifact_hashes.append({
+                        "path": str(rel).replace("\\", "/"),
+                        "bytes": p.stat().st_size,
+                        "sha256_16": sha256_file(p)[:16],
+                    })
+            except OSError:
+                continue
+
+    norm_verdict = str(verdict or "ABSTAIN").strip().upper()
+    if norm_verdict not in {"VERIFIED", "NEEDS_FIX", "ABSTAIN"}:
+        norm_verdict = "ABSTAIN"
+    norm_conf = str(confidence or "MEDIUM").strip().upper()
+    tests_label = f"{int(tests_passed)}/{int(tests_total)}" if int(tests_total) > 0 else "0/0 (not executed)"
+
+    core_payload = {
+        "schema_version": 1,
+        "run_id": str(run_id or "")[:64],
+        "task_title": str(task_title or "Indra Task")[:160],
+        "verdict": norm_verdict,
+        "confidence": norm_conf,
+        "tests_passed": int(tests_passed),
+        "tests_total": int(tests_total),
+        "tests_label": tests_label,
+        "provider": str(provider or "fireworks")[:64],
+        "model": str(model or "")[:160],
+        "tokens_per_sec": round(float(tokens_per_sec or 0.0), 2),
+        "ttft_ms": round(float(ttft_ms or 0.0), 2),
+        "cost_usd": round(float(cost_usd or 0.0), 6),
+        "savings_usd": round(float(savings_usd or 0.0), 6),
+        "mistakes_prevented": int(mistakes_prevented or 0),
+        "rbac_leaks_blocked": int(rbac_leaks_blocked or 0),
+        "is_mock": bool(is_mock),
+        "execution_mode": "Offline Demo" if is_mock else "Live Run",
+        "artifact_hashes": artifact_hashes,
+        "evidence_checked": [str(x)[:160] for x in (evidence_checked or [])[:15]],
+        "issues": [str(x)[:240] for x in (issues or [])[:10]],
+    }
+    canonical = json.dumps(core_payload, sort_keys=True, separators=(",", ":"))
+    receipt_hash = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+    verdict_badge = "Skeptic Verified" if norm_verdict == "VERIFIED" else ("Abstain" if norm_verdict == "ABSTAIN" else "Needs Fix")
+    if is_mock:
+        verdict_badge = f"Offline Demo ({verdict_badge})"
+    md_lines = [
+        f"## Indra Proof Card: {core_payload['task_title']}",
+        "",
+        f"- **Mode**: {'Offline Demo (synthetic mock; excluded from live KPIs)' if is_mock else 'Live Run'}",
+        f"- **Verdict**: {verdict_badge} (`{norm_verdict}` | Confidence: `{norm_conf}`)",
+        f"- **Tests Passed**: `{tests_label}`",
+        f"- **Speed**: `{core_payload['tokens_per_sec']:.1f} tok/s` on `{core_payload['provider']}` (`{core_payload['ttft_ms']:.0f} ms TTFT`)",
+        f"- **Cost & Savings vs Frontier**: `${core_payload['cost_usd']:.6f}` spent | `${core_payload['savings_usd']:.6f}` saved",
+        f"- **Mistakes Prevented**: `{core_payload['mistakes_prevented']}` | **RBAC Leaks Blocked**: `{core_payload['rbac_leaks_blocked']}`",
+        f"- **SHA-256 Receipt Hash**: `{receipt_hash}`",
+    ]
+    if artifact_hashes:
+        files_summary = ", ".join(f"`{a['path']}` (`{a['sha256_16']}`)" for a in artifact_hashes[:6])
+        md_lines.append(f"- **Disk Artifacts**: {files_summary}")
+    if core_payload["issues"]:
+        md_lines.append(f"- **Notes / Issues**: {'; '.join(core_payload['issues'][:3])}")
+
+    return {
+        **core_payload,
+        "verdict_label": verdict_badge,
+        "sha256_receipt": receipt_hash,
+        "generated_at": _now(),
+        "markdown": "\n".join(md_lines),
+    }

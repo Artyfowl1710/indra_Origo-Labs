@@ -87,7 +87,6 @@ const STATE_TONE: Record<
 
 interface ChatSidebarProps {
   channel: string;
-  onSwitchModel?: (model: string, provider: string) => void;
   /** Chat profile from the dashboard switcher / URL scope. */
   profile?: string;
   className?: string;
@@ -115,7 +114,6 @@ export function ChatSidebar({
   channel,
   profile,
   className,
-  onSwitchModel,
   onDashboardNewSessionRequest,
   onSessionTitleChange,
   onSelectArtifact,
@@ -149,11 +147,7 @@ export function ChatSidebar({
   // Bumped on model change/save so ReasoningPicker re-reads the saved effort
   // (config is profile-scoped the same way the model badge is).
   const [modelRefreshKey, setModelRefreshKey] = useState(0);
-  // Set after the picker saves a model and the user declines the reload: config
-  // is updated but the running session keeps its model until rebuilt.
   const [modelNotice, setModelNotice] = useState<string | null>(null);
-  // Short name of a just-saved model awaiting confirm to reload (a fresh chat
-  // session is how the running chat adopts it; we confirm before discarding it).
 
   const refreshEffectiveModel = useCallback(() => {
     void api
@@ -407,9 +401,6 @@ export function ChatSidebar({
 
         const { type, payload } = frame.params;
 
-        if (type === "session.info" && payload && typeof payload === "object" && "model" in payload && typeof payload.model === "string") {
-          setLiveModel(payload.model);
-        }
         if (type === "session.info" || type === "session.title") {
           const title = titleFromSessionInfoPayload(payload);
           if (title !== undefined) {
@@ -449,8 +440,7 @@ export function ChatSidebar({
 
   // The picker writes config.yaml over REST and reloads — it doesn't ride the
   // sidecar gateway session, so it's available whenever the sidebar is mounted.
-  const [liveModel, setLiveModel] = useState("");
-  const modelName = liveModel || effectiveModel || info.model || "—";
+  const modelName = effectiveModel || info.model || "—";
   const modelLabel = modelName.split("/").slice(-1)[0] ?? "—";
   const banner = error ?? info.credential_warning ?? null;
 
@@ -543,17 +533,40 @@ export function ChatSidebar({
 
       {modelOpen && (
         <ModelPickerDialog
+          // Same path the Models page uses (REST /api/model/set), not the
+          // sidecar config.set RPC, which didn't reliably land in the
+          // config.yaml the agent boots from. Always persisted (alwaysGlobal).
           loader={options => api.getModelOptions({profile, refresh: options?.refresh})}
-          confirmInChat
-          onApply={({ model, provider }) => {
-            if (!onSwitchModel) throw new Error("The chat is disconnected.");
-            onSwitchModel(model, provider);
+          alwaysGlobal
+          onApply={async ({ provider, model, confirmExpensiveModel }) => {
+            setModelNotice(null);
+            const result = await api.setModelAssignment(
+              {
+                confirm_expensive_model: confirmExpensiveModel,
+                scope: "main",
+                provider,
+                model,
+              },
+              profile,
+            );
+            if (!result.confirm_required) {
+              refreshEffectiveModel();
+              const shortName = model.split("/").slice(-1)[0];
+              window.dispatchEvent(
+                new CustomEvent("indra:model-switched", {
+                  detail: { provider, model, profile: profile ?? "", source: "sidebar" },
+                }),
+              );
+              setModelNotice(`Switched model in-place to ${shortName} (chat history preserved).`);
+            }
+            return result;
           }}
-          onClose={() => setModelOpen(false)}
+          onClose={() => {
+            setModelOpen(false);
+            refreshEffectiveModel();
+          }}
         />
       )}
-
-
     </aside>
   );
 }

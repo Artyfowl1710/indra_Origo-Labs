@@ -10,7 +10,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from app.sqlite_safety import DatabaseSafetyError, configure_database, journal_mode, open_database
+from origo_runtime.sqlite_safety import DatabaseSafetyError, configure_database, journal_mode, open_database
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -53,7 +53,7 @@ class DatabaseSafetyTests(unittest.TestCase):
         self.assertEqual(self.mode(path),"wal")
         # Exercise migration on any test runner version; the version selector
         # itself is separately tested above against the vendor's boundaries.
-        with patch("app.sqlite_safety.journal_mode",return_value="delete"):
+        with patch("origo_runtime.sqlite_safety.journal_mode",return_value="delete"):
             with closing(open_database(path)) as db:
                 self.assertEqual(db.execute("SELECT value FROM fixture").fetchone()[0],b"retained"*10000)
                 self.assertEqual(db.execute("PRAGMA integrity_check").fetchone()[0],"ok")
@@ -65,11 +65,11 @@ class DatabaseSafetyTests(unittest.TestCase):
             owner.execute("PRAGMA journal_mode=WAL"); owner.execute("CREATE TABLE fixture(value TEXT)")
             owner.execute("INSERT INTO fixture VALUES('retained')"); owner.commit()
             owner.execute("BEGIN"); owner.execute("SELECT * FROM fixture").fetchone()
-            with patch("app.sqlite_safety.journal_mode",return_value="delete"):
+            with patch("origo_runtime.sqlite_safety.journal_mode",return_value="delete"):
                 with self.assertRaises(DatabaseSafetyError) as error: open_database(path,timeout=.03)
             self.assertNotIn(str(path),str(error.exception))
             self.assertEqual(owner.execute("SELECT value FROM fixture").fetchone()[0],"retained")
-        with patch("app.sqlite_safety.journal_mode",return_value="delete"):
+        with patch("origo_runtime.sqlite_safety.journal_mode",return_value="delete"):
             with closing(open_database(path)) as db:
                 self.assertEqual(db.execute("SELECT value FROM fixture").fetchone()[0],"retained")
 
@@ -81,18 +81,16 @@ class DatabaseSafetyTests(unittest.TestCase):
 
     def test_failed_configuration_closes_its_connection(self):
         path = self.root/"failed.sqlite3"
-        with patch("app.sqlite_safety.configure_database",side_effect=DatabaseSafetyError("fixture")):
+        with patch("origo_runtime.sqlite_safety.configure_database",side_effect=DatabaseSafetyError("fixture")):
             with self.assertRaises(DatabaseSafetyError): open_database(path)
         path.unlink()  # Windows refuses this if the failed opener leaks its handle.
         self.assertFalse(path.exists())
 
     def test_all_product_stores_preserve_data_keys_and_signed_chain_on_migration(self):
-        from app.store import Store
-        from app.rag import RAGEngine
+        from origo_runtime.rag import RAGEngine
         from origo_runtime.workspace import Workspace
         from origo_runtime.conversation_records import ConversationRecords
-        with patch.dict(os.environ,{"INDRA_DATA_DIR":str(self.root/"store"),"RAG_EMBEDDING_MODEL":""}):
-            store = Store(); store.set_setting("fixture","retained")
+        with patch.dict(os.environ,{"RAG_EMBEDDING_MODEL":""}):
             rag = RAGEngine(self.root/"knowledge")
             rag.ingest_bytes("fixture.txt","text/plain",b"The service interval is six months.")
             home = self.root/"profile"; workspace = Workspace(home,shared_root=self.root/"shared")
@@ -103,20 +101,19 @@ class DatabaseSafetyTests(unittest.TestCase):
             records.save("chat",[{"id":"entry","role":"user","text":"retained"}])
             key_path = workspace.audit.root/"signing-key.pem"; key_hash = hashlib.sha256(key_path.read_bytes()).hexdigest()
             head = workspace.audit.recent()[0]["hash"]
-            paths = [store.db_path,rag.db_path,workspace.db_path,guard.path,workspace.canaries().path,workspace.audit.path,records.path]
+            paths = [rag.db_path,workspace.db_path,guard.path,workspace.canaries().path,workspace.audit.path,records.path]
             for path in paths:
                 with closing(sqlite3.connect(path)) as db: db.execute("PRAGMA journal_mode=WAL")
-            with patch("app.sqlite_safety.journal_mode",return_value="delete"):
-                self.assertEqual(Store().get_setting("fixture"),"retained")
+            with patch("origo_runtime.sqlite_safety.journal_mode",return_value="delete"):
                 self.assertEqual(RAGEngine(self.root/"knowledge").status()["documents"],1)
                 self.assertEqual(Workspace(home,shared_root=self.root/"shared").project(project)["name"],"Fixture")
                 self.assertTrue(guard.exposed("chat","turn"))
                 self.assertEqual(workspace.canaries().matches(marker["token"]),[marker["id"]])
                 self.assertEqual(records.list("chat")[0]["text"],"retained")
                 self.assertTrue(workspace.audit.verify()["valid"])
-                self.assertEqual(hashlib.sha256(key_path.read_bytes()).hexdigest(),key_hash)
-                self.assertEqual(workspace.audit.recent()[0]["hash"],head)
-                self.assertTrue(all(self.mode(path)=="delete" for path in paths))
+            self.assertEqual(hashlib.sha256(key_path.read_bytes()).hexdigest(),key_hash)
+            self.assertEqual(workspace.audit.recent()[0]["hash"],head)
+            self.assertTrue(all(self.mode(path)=="delete" for path in paths))
 
     def test_concurrent_audit_writers_in_separate_processes_preserve_every_signature(self):
         from origo_runtime.audit import AuditLog
@@ -145,7 +142,7 @@ for i in range(12): audit.append('fixture.concurrent',{'worker':sys.argv[3],'ind
             db.execute("INSERT INTO fixture VALUES(?)",(b"committed",)); db.commit()
         code = """import sys,os
 sys.path.insert(0,sys.argv[1])
-from app.sqlite_safety import open_database
+from origo_runtime.sqlite_safety import open_database
 db=open_database(sys.argv[2],prefer_wal=False)
 db.execute('PRAGMA cache_size=1')
 db.execute('BEGIN IMMEDIATE')

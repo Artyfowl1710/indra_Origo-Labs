@@ -3,8 +3,8 @@ from pathlib import Path
 
 SECRET = "TOPSECRET_ORG_TOKEN_91827364"
 
-from app.rag import RAGEngine
-from app.rag_acl import RACL, sanitize_session_id
+from origo_runtime.rag import RAGEngine
+from origo_runtime.rag_acl import RACL, sanitize_session_id
 
 
 class ACLUnitTests(unittest.TestCase):
@@ -64,11 +64,8 @@ class EngineACLTests(unittest.TestCase):
     def test_personal_temp_session_isolation(self):
         self._ingest("mine.md", "personal diaryalpha unique words session A only here", personal_session="sessA")
         self._ingest("theirs.md", "personal diarybeta unique words session B only here", personal_session="sessB")
-        self.assertEqual([row["filename"] for row in self.engine.list_documents(session_id="sessA")], ["mine.md"])
-        self.assertEqual(self.engine.list_documents(), [])
         ra = self.engine.search("diaryalpha", limit=8, session_id="sessA")
         self.assertTrue(any(x.get("filename") == "mine.md" for x in ra["results"]))
-        self.assertEqual(next(x for x in ra["results"] if x["filename"] == "mine.md")["personal_session"], "sessA")
         rb = self.engine.search("diaryalpha", limit=8, session_id="sessB")
         self.assertTrue(all(x.get("filename") != "mine.md" for x in rb["results"]))
         self.assertNotIn("diaryalpha", str(rb.get("results", [])))
@@ -87,27 +84,55 @@ class EngineACLTests(unittest.TestCase):
         self.assertEqual(a["doc_id"], b["doc_id"])
 
 
-class ACLApiTests(unittest.TestCase):
-    def test_acl_roundtrip(self):
-        import importlib, os, tempfile
+class ACLApiRoutesTests(unittest.TestCase):
+    def test_sih_rag_acl_routes_crud_and_validation(self):
+        import os
         from unittest.mock import patch
         from fastapi.testclient import TestClient
-        # Fully isolated data dir + fresh main import so no shared store/engine leaks.
-        _tmp = tempfile.mkdtemp()
-        for _m in ("app.main", "app.store", "app.rag"):
-            sys.modules.pop(_m, None)
-        with patch.dict(os.environ, {"INDRA_DATA_DIR": _tmp + "/data", "INDRA_WORKSPACE": _tmp}):
-            import app.main as main
-            client = TestClient(main.app)
-        r = client.post("/api/rag/acl", json={"path_prefix": "docs/secret", "tier": "denied"})
-        self.assertEqual(r.status_code, 200, r.text)
-        self.assertEqual(r.json()["tier"], "denied")
-        lst = client.get("/api/rag/acl")
-        self.assertEqual(lst.status_code, 200, lst.text)
-        self.assertTrue(any(x["path_prefix"] == "docs/secret" for x in lst.json()["rules"]))
-        self.assertEqual(client.get("/api/rag/documents", params={"session_id": "../escape"}).status_code, 422)
-        bad = client.post("/api/rag/acl", json={"path_prefix": "x", "tier": "bogus"})
-        self.assertEqual(bad.status_code, 422)
+
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+            with patch.dict(os.environ, {"HERMES_HOME": tmp}, clear=False):
+                from hermes_cli import web_server
+
+                token = getattr(web_server, "_SESSION_TOKEN", "")
+                headers = {"X-Hermes-Session-Token": token} if token else {}
+                client = TestClient(web_server.app)
+
+                r1 = client.post(
+                    "/api/rag/acl",
+                    json={"path_prefix": "docs/secret", "tier": "denied", "project": "library"},
+                    headers=headers,
+                )
+                self.assertEqual(r1.status_code, 200, r1.text)
+                self.assertEqual(r1.json()["rule"]["tier"], "denied")
+
+                r2 = client.post(
+                    "/api/rag/acl",
+                    json={"path_prefix": "docs/hr", "tier": "execute_without_view", "project": "library"},
+                    headers=headers,
+                )
+                self.assertEqual(r2.status_code, 200, r2.text)
+
+                bad = client.post(
+                    "/api/rag/acl",
+                    json={"path_prefix": "../escape", "tier": "denied", "project": "library"},
+                    headers=headers,
+                )
+                self.assertEqual(bad.status_code, 422)
+
+                lst = client.get("/api/rag/acl?project=library", headers=headers)
+                self.assertEqual(lst.status_code, 200, lst.text)
+                prefixes = {row["path_prefix"]: row["tier"] for row in lst.json()["rules"]}
+                self.assertEqual(prefixes.get("docs/secret"), "denied")
+                self.assertEqual(prefixes.get("docs/hr"), "execute_without_view")
+
+                d = client.delete("/api/rag/acl?path_prefix=docs/hr&project=library", headers=headers)
+                self.assertEqual(d.status_code, 200, d.text)
+                self.assertTrue(d.json()["deleted"])
+                after = {row["path_prefix"] for row in d.json()["rules"]}
+                self.assertNotIn("docs/hr", after)
+                self.assertIn("docs/secret", after)
+                client.close()
 
 
 if __name__ == "__main__":

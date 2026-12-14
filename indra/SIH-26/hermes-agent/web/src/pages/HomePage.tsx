@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
-import { ArrowUpRight, Clock3, FolderOpen, Layers3, MessageSquare, ShieldCheck } from "lucide-react";
+import { ArrowUpRight, Clock3, FolderOpen, Layers3, MessageSquare, ShieldCheck, Sparkles } from "lucide-react";
 import { api,fetchJSON, type PaginatedSessions, type StatusResponse } from "@/lib/api";
 
 import { CityHero } from "@/components/CityHero";
@@ -33,7 +33,7 @@ export default function HomePage() {
           <div className="indra-home-runtime-meta"><span>Active sessions</span><strong>{status ? status.active_sessions : "—"}</strong></div>
         </section>
       </div>
-      <div className="indra-home-links"><Link to="/files"><FolderOpen size={19} /> Knowledge <ArrowUpRight size={16} /></Link><Link to="/models"><Layers3 size={19} /> Models <ArrowUpRight size={16} /></Link><Link to="/logs"><ShieldCheck size={19} /> Audit <ArrowUpRight size={16} /></Link></div>
+      <div className="indra-home-links"><Link to="/nexus"><Sparkles size={19} /> Nexus & Proof <ArrowUpRight size={16} /></Link><Link to="/files"><FolderOpen size={19} /> Knowledge <ArrowUpRight size={16} /></Link><Link to="/models"><Layers3 size={19} /> Models <ArrowUpRight size={16} /></Link><Link to="/logs"><ShieldCheck size={19} /> Audit <ArrowUpRight size={16} /></Link></div>
     </main>
   );
 }

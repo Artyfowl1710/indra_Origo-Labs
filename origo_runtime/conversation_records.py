@@ -3,7 +3,7 @@ from contextlib import closing
 from datetime import datetime,timezone
 import re,sqlite3
 from pathlib import Path
-from app.sqlite_safety import open_database
+from origo_runtime.sqlite_safety import open_database
 
 def identity(value):
     if not isinstance(value,str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.:-]{0,159}",value):raise ValueError("Invalid conversation or record ID")

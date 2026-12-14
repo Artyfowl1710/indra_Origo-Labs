@@ -40,7 +40,7 @@ def record_event(event, sid, payload, session=None):
                 if isinstance(args,dict):
                     details={key:str(args[key])[:800] for key in ("command","path","file_path","url","query","description") if isinstance(args.get(key),(str,int,float))}
                     if details:
-                        from app.rag import _redact
+                        from origo_runtime.rag import _redact
                         excerpt,_=_redact(json.dumps(details,ensure_ascii=False))
                         summary+="\nRequested: "+excerpt
             ConversationRecords(current.root).save(str(chat),[{"id":uuid.uuid4().hex,"kind":"action","role":"note","text":summary,"model":record.get("model"),"provider":record.get("provider")}],source="runtime")

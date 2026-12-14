@@ -1,5 +1,3 @@
-import { StitchPageMasthead } from "@/components/StitchPageMasthead";
-import { resolvePageDescription, resolvePageTitle } from "@/lib/resolve-page-title";
 import {
   lazy,
   Suspense,
@@ -15,6 +13,7 @@ import {
 } from "react";
 import { BRAND, BRAND_LABELS } from "@/config/brand";
 import { OrigoMark } from "@/components/OrigoMark";
+import { AmbientCity } from "@/components/AmbientCity";
 import { createPortal } from "react-dom";
 import {
   Routes,
@@ -105,6 +104,9 @@ const ChatPage = lazy(() => import("@/pages/ConversationPage"));
 const HomePage = lazy(() => import("@/pages/HomePage"));
 const AutoRoutingPage = lazy(() => import("@/pages/AutoRoutingPage"));
 const SandboxPage = lazy(() => import("@/pages/SandboxPage"));
+const NexusPage = lazy(() => import("@/pages/NexusPage"));
+const PeersPage = lazy(() => import("@/pages/PeersPage"));
+const PermissionsPage = lazy(() => import("@/pages/PermissionsPage"));
 // import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { ThemeSwitcher } from "@/components/ThemeSwitcher";
 import { LOCALE_META, useI18n, type Locale } from "@/i18n";
@@ -138,9 +140,12 @@ function RootRedirect() {
 
 const STITCH_PRIMARY_NAV = [
   { path: "/chat", label: "Chat" },
+  { path: "/nexus", label: "Nexus & Proof" },
+  { path: "/files", label: "Knowledge" },
+  { path: "/peers", label: "Peers" },
+  { path: "/permissions", label: "Permissions" },
   { path: "/models", label: "Models" },
   { path: "/auto-routing", label: "Auto Routing" },
-  { path: "/files", label: "Knowledge" },
   { path: "/sandbox", label: "Sandbox" },
   { path: "/logs", label: "Audit" },
   { path: "/system", label: "Runtime" },
@@ -281,6 +286,9 @@ const BUILTIN_ROUTES_CORE: Record<string, ComponentType> = {
   "/models": ModelsPage,
   "/auto-routing": AutoRoutingPage,
   "/sandbox": SandboxPage,
+  "/nexus": NexusPage,
+  "/peers": PeersPage,
+  "/permissions": PermissionsPage,
   "/logs": LogsPage,
   "/cron": CronPage,
   "/skills": SkillsPage,
@@ -310,10 +318,13 @@ const BUILTIN_NAV_REST: NavItem[] = [
   {
     path: "/sessions",
     labelKey: "sessions",
-    label: "Sessions",
+    label: "Projects",
     icon: MessageSquare,
   },
   { path: "/files", label: "Knowledge", icon: FolderOpen },
+  { path: "/peers", label: "Connected Indras", icon: Users },
+  { path: "/permissions", label: "Permissions", icon: Shield },
+  { path: "/nexus", label: "Nexus & Proof", icon: Sparkles },
   {
     path: "/analytics",
     labelKey: "analytics",
@@ -433,21 +444,6 @@ function partitionSidebarNav(
   return { coreItems, pluginItems };
 }
 
-// These pages already place their own banner alongside page-specific controls.
-const PAGES_WITH_MASTHEAD = new Set([
-  "/models", "/sessions", "/files", "/logs", "/skills", "/config",
-  "/auto-routing", "/sandbox", "/system", "/channels",
-]);
-
-function DashboardRouteMasthead({ path }: { path: string }) {
-  const { t } = useI18n();
-  const description = resolvePageDescription(path);
-  if (!description || PAGES_WITH_MASTHEAD.has(path)) return null;
-
-  const title = resolvePageTitle(path, t, []);
-  return <StitchPageMasthead title={title} description={description} />;
-}
-
 function buildRoutes(
   builtinRoutes: Record<string, ComponentType>,
   manifests: PluginManifest[],
@@ -482,25 +478,7 @@ function buildRoutes(
         element: <PluginPage name={om.name} />,
       });
     } else {
-      const usesManagementStyle = [
-        "/plugins", "/channels", "/env", "/mcp", "/cron",
-        "/webhooks", "/profiles", "/profiles/new", "/pairing",
-      ].includes(path);
-      routes.push({
-        key: `builtin:${path}`,
-        path,
-        element: usesManagementStyle ? (
-          <div className="stitch-page indra-management-page">
-            <DashboardRouteMasthead path={path} />
-            <Component />
-          </div>
-        ) : (
-          <>
-            <DashboardRouteMasthead path={path} />
-            <Component />
-          </>
-        ),
-      });
+      routes.push({ key: `builtin:${path}`, path, element: <Component /> });
     }
   }
 
@@ -665,6 +643,7 @@ export default function App() {
     >
       <SelectionSwitcher />
       <FirstRunMemory />
+      <AmbientCity />
 
       <div
         aria-hidden

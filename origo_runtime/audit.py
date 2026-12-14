@@ -7,7 +7,7 @@ import sqlite3
 import threading
 from contextlib import contextmanager
 from filelock import FileLock
-from app.sqlite_safety import open_database
+from origo_runtime.sqlite_safety import open_database
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey, Ed25519PublicKey
 from cryptography.hazmat.primitives import serialization
 

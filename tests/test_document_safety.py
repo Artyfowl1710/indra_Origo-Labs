@@ -4,8 +4,8 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from app.content_safety import scan_document
-from app.rag import RAGEngine
+from origo_runtime.content_safety import scan_document
+from origo_runtime.rag import RAGEngine
 from origo_runtime.workspace import Workspace
 
 
