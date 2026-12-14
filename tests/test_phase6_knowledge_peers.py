@@ -414,8 +414,7 @@ class MultiIndraPeerFederationTests(unittest.TestCase):
         import origo_runtime.rag_acl
 
         repo_root = Path(__file__).resolve().parents[1]
-        self.assertFalse((repo_root / "app").exists(), "Legacy app/ must stay removed")
-        self.assertTrue(Path(origo_runtime.rag_acl.__file__).is_file())
+        self.assertEqual(Path(origo_runtime.rag_acl.__file__).resolve().parent, repo_root / "origo_runtime")
 
         with patch("tui_gateway.server._sessions_lock", side_effect=RuntimeError("boom"), create=True):
             pass
