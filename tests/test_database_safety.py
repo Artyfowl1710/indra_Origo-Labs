@@ -114,9 +114,9 @@ class DatabaseSafetyTests(unittest.TestCase):
                 self.assertEqual(workspace.canaries().matches(marker["token"]),[marker["id"]])
                 self.assertEqual(records.list("chat")[0]["text"],"retained")
                 self.assertTrue(workspace.audit.verify()["valid"])
-            self.assertEqual(hashlib.sha256(key_path.read_bytes()).hexdigest(),key_hash)
-            self.assertEqual(workspace.audit.recent()[0]["hash"],head)
-            self.assertTrue(all(self.mode(path)=="delete" for path in paths))
+                self.assertEqual(hashlib.sha256(key_path.read_bytes()).hexdigest(),key_hash)
+                self.assertEqual(workspace.audit.recent()[0]["hash"],head)
+                self.assertTrue(all(self.mode(path)=="delete" for path in paths))
 
     def test_concurrent_audit_writers_in_separate_processes_preserve_every_signature(self):
         from origo_runtime.audit import AuditLog
