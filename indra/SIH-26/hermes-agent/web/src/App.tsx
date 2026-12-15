@@ -1,3 +1,4 @@
+import { StitchPageMasthead } from "@/components/StitchPageMasthead";
 import {
   lazy,
   Suspense,
@@ -12,7 +13,6 @@ import {
   type ReactNode,
 } from "react";
 import { BRAND, BRAND_LABELS } from "@/config/brand";
-import { OrigoMark } from "@/components/OrigoMark";
 import { AmbientCity } from "@/components/AmbientCity";
 import { createPortal } from "react-dom";
 import {
@@ -116,7 +116,7 @@ import type { PluginManifest } from "@/plugins";
 import { useTheme } from "@/themes";
 import { isDashboardEmbeddedChatEnabled } from "@/lib/dashboard-flags";
 import { latchChatActivation } from "@/lib/chat-activation";
-import { api } from "@/lib/api";
+import { api, HERMES_BASE_PATH } from "@/lib/api";
 import type { StatusResponse, UpdateCheckResponse } from "@/lib/api";
 
 function RouteFallback({ label = "Loading…" }: { label?: string }) {
@@ -146,12 +146,12 @@ const STITCH_PRIMARY_NAV = [
   { path: "/permissions", label: "Permissions" },
   { path: "/models", label: "Models" },
   { path: "/auto-routing", label: "Auto Routing" },
-  { path: "/sandbox", label: "Sandbox" },
   { path: "/logs", label: "Audit" },
-  { path: "/system", label: "Runtime" },
 ] as const;
 
 const STITCH_MORE_NAV = [
+  { path: "/system", label: "Runtime" },
+  { path: "/sandbox", label: "Sandbox" },
   { path: "/sessions", label: "Sessions" },
   { path: "/skills", label: "Skills" },
   { path: "/cron", label: "Automations" },
@@ -207,18 +207,20 @@ function StitchTopNav({
           <Menu aria-hidden />
         </button>
         <NavLink className="stitch-wordmark" to="/overview" aria-label="INDRA overview">
-          <span className="stitch-mark"><OrigoMark /></span>
+          <span className="stitch-mark"><img src={`${HERMES_BASE_PATH}/logo.png`} width={42} height={42} alt="" /></span>
           <span className="origo-wordmark"><strong>{BRAND.name}</strong><small>ORIGO LABS</small></span>
         </NavLink>
         <div className="stitch-mobile-theme"><ThemeSwitcher collapsed /></div>
       </div>
 
       <nav className="stitch-primary-nav" aria-label="Primary navigation">
-        {STITCH_PRIMARY_NAV.map((item) => (
-          <NavLink key={item.path} to={item.path} className={({ isActive }) => isActive ? "active" : undefined}>
-            {item.label}
-          </NavLink>
-        ))}
+        <div className="stitch-primary-links">
+          {STITCH_PRIMARY_NAV.map((item) => (
+            <NavLink key={item.path} to={item.path} className={({ isActive }) => isActive ? "active" : undefined}>
+              {item.label}
+            </NavLink>
+          ))}
+        </div>
         <details ref={moreRef} className="stitch-more-nav">
           <summary>More</summary>
           <div className="stitch-more-menu">
@@ -444,6 +446,59 @@ function partitionSidebarNav(
   return { coreItems, pluginItems };
 }
 
+const DASHBOARD_INTROS: Record<string, { section: string; title: string; description: string }> = {
+  "/cron": {
+    section: "AUTOMATIONS & SCHEDULES",
+    title: "Set the schedule. Let Indra run it.",
+    description: "Schedule recurring tasks, pause them when plans change, and review recent runs.",
+  },
+  "/plugins": {
+    section: "EXTENSIONS",
+    title: "Shape what your workspace can do.",
+    description: "Review installed extensions, manage providers, and choose which additions to enable.",
+  },
+  "/mcp": {
+    section: "TOOL CONNECTORS",
+    title: "Bring your tools into reach.",
+    description: "Connect MCP servers and review the tools they make available to Indra.",
+  },
+  "/webhooks": {
+    section: "EVENT HOOKS",
+    title: "Start work when an event arrives.",
+    description: "Set up incoming webhooks and review the configuration for each endpoint.",
+  },
+  "/pairing": {
+    section: "PAIRING & ACCESS",
+    title: "Decide who can connect.",
+    description: "Review pending pairing requests and approve the senders you recognize.",
+  },
+  "/profiles": {
+    section: "PROFILES & WORKSPACES",
+    title: "Give each kind of work its own space.",
+    description: "Manage profiles with separate models, settings, and workspace paths.",
+  },
+  "/profiles/new": {
+    section: "PROFILE SETUP",
+    title: "Set up a workspace for the way you work.",
+    description: "Choose the defaults that this profile will use for its sessions.",
+  },
+  "/analytics": {
+    section: "ANALYTICS & USAGE",
+    title: "See where your usage goes.",
+    description: "Compare activity, token usage, and recorded costs across models and sessions.",
+  },
+  "/env": {
+    section: "KEYS & CREDENTIALS",
+    title: "Manage access to the services you use.",
+    description: "Set and update credentials for model providers and integrations.",
+  },
+  "/guide": {
+    section: "DOCUMENTATION",
+    title: "Find your way around Indra.",
+    description: "Browse the workspace and phone control guides. Both are available offline.",
+  },
+};
+
 function buildRoutes(
   builtinRoutes: Record<string, ComponentType>,
   manifests: PluginManifest[],
@@ -478,7 +533,17 @@ function buildRoutes(
         element: <PluginPage name={om.name} />,
       });
     } else {
-      routes.push({ key: `builtin:${path}`, path, element: <Component /> });
+      const intro = DASHBOARD_INTROS[path];
+      routes.push({
+        key: `builtin:${path}`,
+        path,
+        element: intro ? (
+          <>
+            <StitchPageMasthead {...intro} />
+            <Component />
+          </>
+        ) : <Component />,
+      });
     }
   }
 

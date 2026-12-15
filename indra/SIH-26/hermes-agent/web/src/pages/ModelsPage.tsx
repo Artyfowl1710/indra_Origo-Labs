@@ -1246,9 +1246,9 @@ function ScopedModelsPage({profile}:{profile:string}) {
     <div className="stitch-page stitch-models-page flex min-w-0 max-w-full flex-col gap-6">
       <PluginSlot name="models:top" />
       <StitchPageMasthead
-        section="MODEL REGISTRY"
-        title="Models, made simple."
-        description="Choose the models that power INDRA, assign specialist roles, and inspect real usage."
+        section="MODELS & USAGE"
+        title="Choose what powers your work."
+        description="Set your main model, assign specialist models, and review recorded usage."
       />
 
       <div className={cn("grid min-w-0 gap-6", data && "lg:grid-cols-2")}>

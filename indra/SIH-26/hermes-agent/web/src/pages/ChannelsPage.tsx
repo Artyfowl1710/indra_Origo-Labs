@@ -310,9 +310,9 @@ export default function ChannelsPage() {
   return (
     <div className="indra-integrations flex flex-col gap-4">
       <StitchPageMasthead
-        section="MESSAGING CHANNELS"
-        title="Integrations"
-        description="Connect messaging services such as Telegram and Discord to your workspace."
+        section="INTEGRATIONS & CHANNELS"
+        title="Meet Indra where you already work."
+        description="Connect messaging services such as Telegram and Discord and manage their gateway status."
         meta={<span>{configured} of {platforms.length} channels configured</span>}
       />
       <Toast toast={toast} />
