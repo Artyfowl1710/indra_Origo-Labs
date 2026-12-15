@@ -287,7 +287,7 @@ export default function NexusPage() {
     <main className="stitch-page indra-product-page space-y-6">
       <div className="indra-page-heading">
         <div>
-          <span>CLOUD BURST &amp; VERIFICATION</span>
+          <span>NEXUS / CLOUD BURST &amp; VERIFICATION</span>
           <h1>Local context first. Verified cloud bursts.</h1>
           <p>
             Schedule local-to-cloud runs, inspect live burst efficiency vs frontier spend, verify outputs with

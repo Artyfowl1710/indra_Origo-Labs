@@ -20,7 +20,7 @@ export function StitchPageMasthead({
   return (
     <section className="stitch-masthead">
       <div className="stitch-masthead__copy">
-        {section && <p className="stitch-eyebrow">INDRA / {section}</p>}
+        {section && <p className="stitch-eyebrow">{section}</p>}
         <h1>{title}</h1>
         <p className="stitch-masthead__description">{description}</p>
         {meta ? <div className="stitch-masthead__meta">{meta}</div> : null}

@@ -140,9 +140,9 @@ export default function LogsPage() {
     <div className="stitch-page stitch-activity-page flex min-w-0 max-w-full flex-col gap-4">
       <PluginSlot name="logs:top" />
       <StitchPageMasthead
-        section="AUDIT TRAIL"
-        title="See what happened."
-        description="Follow operational events, filter signals, and expand any row to inspect the original log entry."
+        section="AUDIT & ACTIVITY"
+        title="Trace every action back to its source."
+        description="Filter operational events and open a log entry to see what happened."
       />
       <ProvenancePanel />
       <div

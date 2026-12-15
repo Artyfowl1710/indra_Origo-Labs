@@ -28,9 +28,9 @@ export default function AutoRoutingPage() {
 
   return <main className="stitch-page indra-product-page">
     <StitchPageMasthead
-      section="AUTO ROUTING"
-      title="The right model for the work."
-      description="See the active model and specialist assignments used by INDRA. Selection for an individual request appears in its live session."
+      section="AUTO ROUTING & SPECIALISTS"
+      title="Give each task the right model."
+      description="Review the active model and specialist assignments. Each request shows which model it used in the session."
       actions={<button type="button" className="indra-icon-action" onClick={() => void refresh()} disabled={loading} aria-label="Refresh routing"><RefreshCw size={18} /></button>}
     />
     {loading && !assignments && !model && <IndraState title="Loading model assignments…" />}

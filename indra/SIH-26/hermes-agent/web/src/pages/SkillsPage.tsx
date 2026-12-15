@@ -390,9 +390,9 @@ export default function SkillsPage() {
       <PluginSlot name="skills:top" />
       <Toast toast={toast} />
       <StitchPageMasthead
-        section="CAPABILITIES"
-        title="A governed library of agent skills."
-        description="Discover, inspect, and activate tools with security policy and provenance visible before anything runs."
+        section="SKILLS & TOOLSETS"
+        title="Choose the skills your agent can use."
+        description="Browse available skills and review their provenance before installing or activating them."
         meta={<><span>{skills.length} INSTALLED</span><span>{toolsets.length} TOOLSETS</span><span>SCAN BEFORE INSTALL</span></>}
       />
 

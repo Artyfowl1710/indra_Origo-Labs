@@ -66,6 +66,9 @@ export function resolvePageTitle(
 }
 
 const PAGE_DESCRIPTIONS: Record<string, string> = {
+  "/nexus": "Review cloud runs and verify outputs.",
+  "/peers": "Connect Indra workspaces and manage collaboration.",
+  "/permissions": "Control when Indra asks before running a tool.",
   "/sessions": "Reopen conversations and review their activity.",
   "/files": "Browse workspace files and upload source material.",
   "/analytics": "Review activity and usage across sessions.",

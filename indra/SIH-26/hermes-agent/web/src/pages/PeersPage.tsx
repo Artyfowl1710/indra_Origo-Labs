@@ -216,7 +216,7 @@ export default function PeersPage() {
     <main className="stitch-page indra-product-page space-y-6">
       <div className="indra-page-heading">
         <div>
-          <span>MULTI-USER INDRA FEDERATION</span>
+          <span>PEERS / MULTI-USER INDRA FEDERATION</span>
           <h1>Connected Indras &amp; Org Collaboration</h1>
           <p>
             Link teammates&apos; Indra instances using scoped cryptographic invites. Queries and script executions enforce

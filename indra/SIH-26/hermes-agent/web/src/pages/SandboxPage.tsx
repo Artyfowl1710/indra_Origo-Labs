@@ -69,9 +69,9 @@ export default function SandboxPage() {
   return (
     <main className="stitch-page indra-product-page">
       <StitchPageMasthead
-      section="EXECUTION ENVIRONMENT & SANDBOX"
-      title="Work within your perimeter."
-      description="Choose where INDRA executes commands, code, and document tools. Switch between Local Host and Docker Sandbox in one click without reconfiguring skills or paths."
+      section="SANDBOX & EXECUTION"
+      title="Choose where work can run."
+      description="Run commands and tools on your local host or switch to a Docker sandbox for isolation."
       actions={<button
           type="button"
           className="indra-icon-action"
