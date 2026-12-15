@@ -718,6 +718,60 @@ def _pre_dispatch_guards(function_name: str, function_args: Dict[str, Any], skip
         if block_message is not None:
             return function_args, (tool_error(block_message), "plugin_block", block_message)
 
+    # Phase 1 reliability: reject hollow/dropped payloads BEFORE any hook or
+    # execution so a truncated call never burns a model turn. Schema comes from
+    # the registry (raw schema, check_fn bypassed). Fail-open on introspection
+    # errors — validation must never break dispatch itself.
+    try:
+        from agent.tool_reliability import breaker_for, payload_size_bytes, validate_payload
+        _schema = None
+        try:
+            _entry = registry.get_entry(function_name)
+            _schema = _entry.schema if _entry is not None else registry.get_schema(function_name)
+            # Registry schemas wrap params as {"name":..,"description":..,"parameters":{..}};
+            # validate_payload tolerates that, but normalize to parameters-only if present.
+            if isinstance(_schema, dict) and isinstance(_schema.get("parameters"), dict):
+                _schema = {"parameters": _schema["parameters"]}
+        except Exception:
+            _schema = None
+        _error = validate_payload(function_name, function_args, _schema)
+        if _error is not None:
+            breaker_for(ids.session_id or ids.task_id).record(function_name, function_args, _error.get("code", "payload_dropped"))
+            if os.getenv("INDRA_STATE_DB") or os.getenv("HERMES_HOME"):
+                try:
+                    from agent.failure_museum import record_failure_event
+                    record_failure_event(
+                        signature=f"payload_dropped:{function_name}",
+                        category="tool_error",
+                        root_cause=str(_error.get("error") or "payload dropped")[:300],
+                        fix_rule=str(_error.get("hint") or "Match exact required tool schema fields before calling tool.")[:300],
+                    )
+                except Exception:
+                    pass
+            return function_args, (tool_error(_error["error"], code=_error["code"], tool=function_name,
+                                               schema_diff=_error.get("schema_diff"), hint=_error.get("hint")),
+                                   _error["code"], _error["error"][:500])
+        _breaker_hit = breaker_for(ids.session_id or ids.task_id).check(function_name, function_args)
+        if _breaker_hit is not None:
+            if os.getenv("INDRA_STATE_DB") or os.getenv("HERMES_HOME"):
+                try:
+                    from agent.failure_museum import record_failure_event
+                    record_failure_event(
+                        signature=f"circuit_trip:{function_name}",
+                        category="circuit_trip",
+                        root_cause=str(_breaker_hit.get("error") or "repeated identical tool failures")[:300],
+                        fix_rule=str(_breaker_hit.get("hint") or "Inspect prior failure and change strategy/args.")[:300],
+                    )
+                except Exception:
+                    pass
+            return function_args, (tool_error(_breaker_hit["error"], code="circuit_open", tool=function_name,
+                                               fingerprint=_breaker_hit.get("fingerprint"),
+                                               identical_failures=_breaker_hit.get("identical_failures"),
+                                               hint=_breaker_hit.get("hint")),
+                                   "circuit_open", _breaker_hit["error"][:500])
+    except Exception as _rel_err:
+        logger.debug("tool reliability guard error: %s", _rel_err)
+
     # ACP/Zed edit approval before any file mutation. The requester is bound
     # via ContextVar only for ACP sessions, so CLI/gateway paths are unaffected.
     try:
@@ -869,6 +923,18 @@ def handle_function_call(
         result = _execute_tool(function_name, function_args, original_args, ids, user_task=user_task,
                                enabled_tools=enabled_tools, skip_tool_execution_middleware=skip_tool_execution_middleware)
         duration_ms = _elapsed_ms(start)
+        try:
+            from agent.tool_reliability import breaker_for as _bf
+            _cat = "ok"
+            try:
+                _parsed = json.loads(result) if isinstance(result, str) else result
+                if isinstance(_parsed, dict) and _parsed.get("error"):
+                    _cat = _parsed.get("code") or "tool_error"
+            except Exception:
+                pass
+            _bf(ids.session_id or ids.task_id).record(function_name, function_args, _cat)
+        except Exception:
+            pass
         _emit(result, duration_ms=duration_ms)
         return _apply_transform_tool_result_hook(function_name, function_args, result, duration_ms, ids)
 

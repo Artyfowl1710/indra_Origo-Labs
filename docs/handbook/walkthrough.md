@@ -1,9 +1,9 @@
-# Five-minute judge walkthrough
+# Recorded demo walkthrough
 
 
 ## Reproduce the useful result
 
-1. Install Indra and connect Baseten with your own key. Choose `meta-models/muse-spark-open-1026` in Models. Confirm the model is available to your account.
+1. Install Indra and connect a provider or local model server. You can use a model available to you. Results depend on the model and runtime you choose.
 2. Copy `examples/atlas-checkout` to a writable folder. It intentionally starts with bugs. Do not use `examples/recorded-run` as the starting state.
 3. Open Chat → Projects, select that folder, and grant only that project.
 4. Create a goal: "Repair checkout rounding and free-shipping boundaries against docs/CURRENT_REQUIREMENTS.md. Preserve existing tests and inputs. Add regression tests, produce a release review and machine-readable evidence, and only mark complete when python verify_demo.py exits zero."
@@ -17,4 +17,4 @@ Read the project requirements and customer note. First run the existing tests an
 
 ## What the recording establishes
 
-The published real desktop footage shows a selected Meta model, project requirements, regression test output, generated files and a goal check. The separately recorded phone task shows remote communication, a permission decision and returned files; it does not prove that its generated program executed successfully. The preferred three-minute cut uses a separate synthetic narrator and actual recorded clips throughout, including the animated product front page and a local Docker walkthrough.
+The desktop footage shows project requirements, regression test output, generated files and a goal check. The recording is a fictional workflow demonstration, not a benchmark or customer deployment claim.

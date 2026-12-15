@@ -11,6 +11,7 @@ from fastapi.testclient import TestClient
 import app.knowledge as knowledge
 import app.main as main_module
 import app.tools as tools
+from app.rag import RAGEngine
 from app.store import Store
 
 
@@ -94,8 +95,10 @@ class KnowledgeRetrievalTests(unittest.TestCase):
         with patch.dict(os.environ, {"QDRANT_COLLECTION": "docs", "EMBEDDING_MODEL": "embed",
                                     "EMBEDDING_BASE_URL": "http://user:secret@127.0.0.1:9999/v1",
                                     "QDRANT_URL": "http://127.0.0.1:6333"}, clear=False):
-            with TestClient(main_module.app) as client:
-                data = client.get("/api/knowledge/status").json()
+            with tempfile.TemporaryDirectory() as temp:
+                rag_engine = RAGEngine(Path(temp) / "rag")
+                with patch.object(main_module, "rag_engine", rag_engine), TestClient(main_module.app) as client:
+                    data = client.get("/api/knowledge/status").json()
         self.assertTrue(data["enabled"])
         self.assertNotIn("secret", data["embedding_endpoint"])
         self.assertTrue(data["read_only"])
@@ -103,11 +106,22 @@ class KnowledgeRetrievalTests(unittest.TestCase):
 
 class ModelSmokeTests(unittest.TestCase):
     def setUp(self):
+        self.old_store = main_module.store
+        self.old_data_dir = os.environ.get("INDRA_DATA_DIR")
+        self.temp = tempfile.TemporaryDirectory()
+        os.environ["INDRA_DATA_DIR"] = self.temp.name
+        main_module.store = Store()
         self.old_active = main_module.run_slots.active
         main_module.run_slots.active = 0
 
     def tearDown(self):
         main_module.run_slots.active = self.old_active
+        main_module.store = self.old_store
+        if self.old_data_dir is None:
+            os.environ.pop("INDRA_DATA_DIR", None)
+        else:
+            os.environ["INDRA_DATA_DIR"] = self.old_data_dir
+        self.temp.cleanup()
 
     def test_smoke_probe_records_tool_call_without_executing_it(self):
         fake = AsyncMock(return_value={"content": None, "tool_calls": [{"function": {"name": "indra_harness_probe", "arguments": '{"status":"ok"}'}}]})
@@ -167,6 +181,21 @@ if __name__ == "__main__":
     unittest.main()
 
 class TaskGraphApiTests(unittest.TestCase):
+    def setUp(self):
+        self.old_store = main_module.store
+        self.old_data_dir = os.environ.get("INDRA_DATA_DIR")
+        self.temp = tempfile.TemporaryDirectory()
+        os.environ["INDRA_DATA_DIR"] = self.temp.name
+        main_module.store = Store()
+
+    def tearDown(self):
+        main_module.store = self.old_store
+        if self.old_data_dir is None:
+            os.environ.pop("INDRA_DATA_DIR", None)
+        else:
+            os.environ["INDRA_DATA_DIR"] = self.old_data_dir
+        self.temp.cleanup()
+
     def test_task_graph_api_rejects_cycles_before_model_use(self):
         from fastapi.testclient import TestClient
         from app.main import app

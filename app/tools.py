@@ -101,6 +101,31 @@ def ensure_workspace() -> Path:
     return WORKSPACE
 
 
+def seed_workspace_docs() -> bool:
+    """Phase 1: seed docs/INDEX.md + docs/WORKSPACE_UPGRADE.md from repo-root docs/.
+
+    Idempotent: existing workspace docs are never overwritten. Fail-open: any
+    error is swallowed so workspace init can never break dispatch.
+    """
+    seeded = False
+    try:
+        target_dir = WORKSPACE / "docs"
+        target_dir.mkdir(parents=True, exist_ok=True)
+        source_dir = PROJECT_ROOT / "docs"
+        for name in ("INDEX.md", "WORKSPACE_UPGRADE.md"):
+            dest = target_dir / name
+            src = source_dir / name
+            if dest.exists() or not src.is_file():
+                continue
+            tmp = target_dir / f".{name}.tmp"
+            tmp.write_bytes(src.read_bytes())
+            os.replace(tmp, dest)
+            seeded = True
+    except Exception:
+        pass
+    return seeded
+
+
 def _relative_parts(path: Path) -> tuple[str, ...]:
     try:
         rel = path.relative_to(WORKSPACE)
@@ -412,17 +437,25 @@ def validate_tool_arguments(name: str, args: Any) -> dict[str, Any]:
     rule = ALLOWED_TOOLS[name]
     missing = rule["required"] - set(args)
     unknown = set(args) - rule["allowed"]
+    def _diff() -> str:
+        return (f"schema_diff: required={sorted(rule['required'])} allowed={sorted(rule['allowed'])} "
+                f"received={sorted(args)} sizes={{ {', '.join(f'{k}={len(str(args[k]))}' for k in sorted(args))} }}")
     if missing:
-        raise ValueError("Missing required tool arguments: " + ", ".join(sorted(missing)))
+        raise ValueError("Missing required tool arguments: " + ", ".join(sorted(missing))
+                         + ". Call was NOT executed. " + _diff()
+                         + ". Fix: re-emit with all required fields; for large content split into <=8000-char chunks.")
     if unknown:
-        raise ValueError("Unexpected tool arguments: " + ", ".join(sorted(unknown)))
+        raise ValueError("Unexpected tool arguments: " + ", ".join(sorted(unknown))
+                         + ". Call was NOT executed. " + _diff())
     for key, value in args.items():
         if key in {"path", "directory", "query", "reason", "content", "url", "skill_id"} and not isinstance(value, str):
             raise ValueError(f"Argument '{key}' must be a string.")
     if name in {"search_files", "web_search", "web_research", "search_knowledge_base", "search_rag"} and not args["query"].strip():
         raise ValueError("Search query must not be empty.")
     if name == "propose_write" and len(args["content"].encode("utf-8")) > MAX_FILE_BYTES:
-        raise ValueError(f"Proposed content exceeds configured {MAX_FILE_BYTES} byte limit.")
+        _n = len(args["content"].encode("utf-8"))
+        raise ValueError(f"Proposed content is {_n} bytes (limit {MAX_FILE_BYTES}, over by {_n - MAX_FILE_BYTES}). "
+                         f"Fix: split into <=8000-char chunks and propose sequentially.")
     if name == "build_context_pack" and args.get("max_chars") is not None:
         value = args["max_chars"]
         if not isinstance(value, int) or isinstance(value, bool) or not 2000 <= value <= 80000:
@@ -451,8 +484,9 @@ def validate_tool_arguments(name: str, args: Any) -> dict[str, Any]:
     for key in ("path", "directory"):
         if key in args and len(args[key]) > 2048:
             raise ValueError(f"Argument '{key}' is too long.")
-    if "query" in args and len(args["query"]) > (1200 if name == "search_rag" else 1000 if name == "search_knowledge_base" else 500):
-        raise ValueError("Query is too long.")
+    _qlimit = 1200 if name == "search_rag" else 1000 if name == "search_knowledge_base" else 500
+    if "query" in args and len(args["query"]) > _qlimit:
+        raise ValueError(f"Query is {len(args['query'])} chars (limit {_qlimit}, over by {len(args['query']) - _qlimit}). Shorten the query.")
     if "reason" in args and len(args["reason"]) > 1000:
         raise ValueError("Reason is too long.")
     return args

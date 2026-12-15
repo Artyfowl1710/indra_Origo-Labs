@@ -1,3 +1,4 @@
+import { StitchPageMasthead } from "@/components/StitchPageMasthead";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from "react";
 import {
   AlertTriangle,
@@ -307,7 +308,13 @@ export default function ChannelsPage() {
   }
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="indra-integrations flex flex-col gap-4">
+      <StitchPageMasthead
+        section="INTEGRATIONS & CHANNELS"
+        title="Meet Indra where you already work."
+        description="Connect messaging services such as Telegram and Discord and manage their gateway status."
+        meta={<span>{configured} of {platforms.length} channels configured</span>}
+      />
       <Toast toast={toast} />
 
       {/* Restart banner */}
@@ -347,7 +354,7 @@ export default function ChannelsPage() {
       )}
 
       <p className="text-xs text-muted-foreground">
-        {configured} of {platforms.length} channels configured. Credentials are
+        Credentials are
         written to <code className="font-courier">{envPath}</code>; the
         gateway connects each enabled channel on its next restart.
       </p>
@@ -540,13 +547,13 @@ export default function ChannelsPage() {
                 ? AlertTriangle
                 : Radio;
           return (
-            <Card key={platform.id} className="border-border">
+            <Card key={platform.id} className="indra-integration-card min-w-0 border-border">
               <CardContent className="flex flex-col gap-4 p-4">
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                   <div className="flex items-start gap-3 min-w-0">
-                    <StateIcon
+                    <span className="indra-integration-icon" aria-hidden="true"><StateIcon
                       className={cn(
-                        "h-5 w-5 shrink-0 mt-0.5",
+                        "h-5 w-5 shrink-0",
                         platform.state === "connected"
                           ? "text-success"
                           : platform.state === "fatal" ||
@@ -554,12 +561,10 @@ export default function ChannelsPage() {
                             ? "text-destructive"
                             : "text-muted-foreground",
                       )}
-                    />
-                    <div className="flex flex-col gap-0.5 min-w-0">
+                    /></span>
+                    <div className="flex flex-col gap-1 min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
-                        <span className="font-mondwest normal-case text-sm font-medium">
-                          {platform.name}
-                        </span>
+                        <h2 className="text-base font-semibold">{platform.name}</h2>
                         <Badge tone={badge.tone}>{badge.label}</Badge>
                       </div>
                       <span className="text-xs text-muted-foreground">
@@ -573,7 +578,7 @@ export default function ChannelsPage() {
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2 shrink-0 self-start sm:self-center">
+                  <div className="flex flex-wrap items-center gap-2 self-start sm:self-center">
                     <div className="flex items-center gap-1.5">
                       {busy ? (
                         <Spinner className="text-sm" />

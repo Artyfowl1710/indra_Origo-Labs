@@ -1,0 +1,170 @@
+/* Management routes share the card and control treatments used on Models. */
+.indra-management-page {
+  min-width: 0;
+  max-width: 100%;
+  font-family: var(--theme-font-sans, system-ui);
+  color: var(--indra-dark);
+}
+
+.indra-management-page {
+  --component-card-clip-path: none;
+  --component-card-border-image: none;
+  --component-card-box-shadow: none;
+}
+
+.indra-management-page :is(h2, h3, .font-mondwest, .font-courier, .font-expanded) {
+  font-family: var(--theme-font-sans, system-ui);
+  letter-spacing: normal;
+}
+
+.indra-management-page :is(h2, h3) {
+  font-weight: 700;
+  text-transform: none;
+  overflow-wrap: anywhere;
+}
+
+.indra-management-page h2 {
+  font-size: 1.25rem;
+  line-height: 1.35;
+}
+
+.indra-management-page :is(button, label) {
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+.indra-management-page :is(input:not([type="checkbox"], [type="radio"], [type="range"]), select, textarea) {
+  max-width: 100%;
+  border-radius: var(--indra-radius-control);
+}
+
+.indra-management-page :is(input, select, textarea, summary):focus-visible {
+  outline: 2px solid var(--indra-dark);
+  outline-offset: 2px;
+}
+
+.indra-management-page [role="dialog"] > div {
+  max-height: min(90dvh, calc(100dvh - 2rem));
+  overflow-y: auto;
+  border: 1px solid var(--indra-border);
+  border-radius: var(--indra-radius-card);
+  background: var(--indra-white);
+  color: var(--indra-dark);
+}
+
+.indra-management-page [role="dialog"] > div > header {
+  padding-inline-end: 3.5rem;
+}
+
+@media (max-width: 640px) {
+  .indra-management-page [role="dialog"] > div {
+    border-radius: var(--indra-radius-control);
+  }
+}
+
+/* The overlay and its surface also follow the palette when rendered in a portal. */
+:is(.indra-confirm-dialog, .indra-settings-dialog, .indra-model-picker) {
+  background: color-mix(in srgb, var(--indra-canvas) 68%, rgb(0 0 0 / 75%));
+}
+
+.indra-settings-dialog > div {
+  background: var(--indra-white);
+  border-color: var(--indra-border);
+  color: var(--indra-dark);
+  border-radius: var(--indra-radius-card);
+}
+
+.indra-settings-dialog :is(input, select, textarea) {
+  background: var(--indra-white);
+  border-color: var(--indra-border);
+  color: var(--indra-dark);
+}
+
+.indra-settings-dialog :is([class*="bg-slate-"], [class*="bg-blue-100"], [class*="bg-blue-50"]) {
+  background-color: var(--color-muted);
+  border-color: var(--indra-border);
+}
+
+.indra-settings-dialog :is([class*="text-slate-"], [class*="text-blue-"]) {
+  color: var(--indra-dark);
+}
+
+.indra-settings-dialog .text-blue-600.text-blue-600 {
+  color: var(--indra-dark) !important;
+}
+
+.indra-settings-dialog button.bg-blue-600 {
+  background: var(--indra-lime);
+  color: var(--color-primary-foreground);
+}
+
+.indra-settings-dialog button.bg-blue-600:hover:not(:disabled) {
+  background: var(--indra-dark);
+  color: var(--indra-white);
+}
+
+.stitch-page button.bg-midground:not(:disabled, :hover) {
+  color: var(--color-primary-foreground);
+}
+
+.indra-page-header h1 {
+  color: var(--indra-dark);
+  font-size: 1rem;
+  line-height: 1.35;
+}
+
+.indra-skill-sidebar button {
+  border-radius: 10px;
+  font-family: var(--theme-font-sans, system-ui);
+  letter-spacing: normal;
+}
+
+.indra-skill-sidebar button:not(:disabled):hover {
+  background: var(--color-muted);
+  color: var(--indra-dark);
+}
+
+.indra-skill-sidebar button[data-active="true"],
+.indra-skill-sidebar button[data-active="true"]:hover {
+  background: var(--indra-lime);
+  color: var(--color-primary-foreground);
+}
+
+.indra-skill-sidebar button[data-active="true"] span {
+  color: inherit;
+}
+
+.stitch-masthead {
+  flex-wrap: wrap;
+}
+
+.stitch-masthead__copy {
+  flex: 1 1 20rem;
+  min-width: 0;
+}
+
+.stitch-masthead__filters {
+  flex: 1 1 100%;
+  max-width: 100%;
+}
+
+.indra-integrations .indra-integration-card {
+  --component-card-background: var(--indra-white);
+  border: 1px solid var(--indra-border);
+  border-radius: var(--indra-radius-card);
+}
+
+.indra-integration-icon {
+  display: grid;
+  flex: none;
+  width: 42px;
+  height: 42px;
+  place-items: center;
+  border: 1px solid var(--indra-border);
+  border-radius: var(--indra-radius-control);
+  background: var(--color-muted);
+}
+
+.indra-integrations [role="dialog"] > div {
+  box-shadow: 0 24px 70px rgb(0 0 0 / 22%);
+}

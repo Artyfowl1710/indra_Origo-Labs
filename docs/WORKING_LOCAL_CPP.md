@@ -36,6 +36,6 @@ Advanced source launch modes:
 
 Switching models stops only the process recorded as owned by Origo, after verifying its executable path and alias. It does not terminate arbitrary processes on shared ports. The runtime reuses an owned healthy server with the requested model/context; the selected endpoint is written into Origo's separate local profile. Explicit `-Port` is supported when a stable endpoint is required.
 
-Weights are still read from the user's SIH-26-main reference folder. That folder was not edited. The launcher therefore depends on those files and the installed vendor runtime remaining in place; distribution to another PC still needs a model-directory selector and proper bundled installer packaging. No cloud inference fallback is configured for this profile. This verifies local inference, not total network isolation of every optional product feature.
+Weights are read from the configured local model directory. The launcher therefore depends on those files and the installed vendor runtime remaining in place; distribution to another PC still needs a model-directory selector and proper bundled installer packaging. No cloud inference fallback is configured for this profile. This verifies local inference, not total network isolation of every optional product feature.
 
 The broader imported API/build test failures documented in DOTS_FEATURE_VERIFICATION.md remain a separate product-release gate. This local startup fix does not imply those tests or every desktop workflow are green.

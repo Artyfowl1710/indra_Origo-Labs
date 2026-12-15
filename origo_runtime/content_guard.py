@@ -6,9 +6,9 @@ from pathlib import Path
 import sqlite3
 import time
 
-from app.content_safety import scan_document, MAX_SCAN_CHARS, SCANNER_VERSION
+from origo_runtime.content_safety import scan_document, MAX_SCAN_CHARS, SCANNER_VERSION
 from .audit import AuditLog
-from app.sqlite_safety import open_database
+from origo_runtime.sqlite_safety import open_database
 
 # Only local, read-only retrieval is exempt from escalation. Network reads can
 # themselves send sensitive query/URL data; new/unknown tools are not assumed safe.
@@ -72,9 +72,31 @@ class ContentGuard:
         # exposure record. A failed read remains conservatively marked.
         self.mark(session,turn,"tool result pending: "+tool)
         if not review:return None
+        # Phase fix: honor explicit Allow-for-Me grants before human-once escalation.
+        # Reads the persisted nexus policy (same file tools.approval reads); session
+        # grants are per-tool list membership, always-grants ride the permanent allowlist
+        # checked downstream in _run_approval_gate - here we only short-circuit when the
+        # operator explicitly allowed THIS tool. Never bypass for send/execute classes.
+        _GRANT_EXEMPT_TOOLS={"skill_manage","write_file","patch","execute_code","terminal"}
+        try:
+            import json as _json
+            from hermes_constants import get_hermes_home
+            _pol={}
+            _pp=get_hermes_home()/"nexus_policy.json"
+            if _pp.is_file(): _pol=_json.loads(_pp.read_text(encoding="utf-8",errors="replace")) or {}
+            _mode=str(_pol.get("permission_mode") or "").strip().lower()
+            _sess_tools=[str(x) for x in (_pol.get("session_allowed_tools") or [])]
+            if tool in _sess_tools and tool not in _GRANT_EXEMPT_TOOLS:
+                self.audit.append("security.human_review_granted_session",{"session":session,"turn":turn,"tool":tool})
+                return None
+            if _mode in {"allow_for_me_always"} and tool in [str(x) for x in (_pol.get("persistent_allowed_tools") or [])] and tool not in _GRANT_EXEMPT_TOOLS:
+                self.audit.append("security.human_review_granted_always",{"session":session,"turn":turn,"tool":tool})
+                return None
+        except Exception:
+            pass
         if not self.scoped(session,turn):
             return {"action":"block","message":"Untrusted-content review requires an attributable session and turn. Start a new chat and retry."}
-        from app.rag import _redact
+        from origo_runtime.rag import _redact
         details={k:_redact(str(v))[0][:500] for k,v in args.items() if k in {
             "command","path","file_path","target","recipient","to","url","method","amount","action"}}
         digest=argument_digest(args)

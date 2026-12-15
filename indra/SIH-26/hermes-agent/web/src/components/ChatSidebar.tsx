@@ -30,7 +30,6 @@ import { Badge } from "@nous-research/ui/ui/components/badge";
 import { Card } from "@nous-research/ui/ui/components/card";
 
 import { ModelPickerDialog } from "@/components/ModelPickerDialog";
-import { ModelReloadConfirm } from "@/components/ModelReloadConfirm";
 import { ReasoningPicker } from "@/components/ReasoningPicker";
 import { GatewayClient, type ConnectionState } from "@/lib/gatewayClient";
 import { api, buildWsUrl } from "@/lib/api";
@@ -148,14 +147,7 @@ export function ChatSidebar({
   // Bumped on model change/save so ReasoningPicker re-reads the saved effort
   // (config is profile-scoped the same way the model badge is).
   const [modelRefreshKey, setModelRefreshKey] = useState(0);
-  // Set after the picker saves a model and the user declines the reload: config
-  // is updated but the running session keeps its model until rebuilt.
   const [modelNotice, setModelNotice] = useState<string | null>(null);
-  // Short name of a just-saved model awaiting confirm to reload (a fresh chat
-  // session is how the running chat adopts it; we confirm before discarding it).
-  const [pendingReloadModel, setPendingReloadModel] = useState<string | null>(
-    null,
-  );
 
   const refreshEffectiveModel = useCallback(() => {
     void api
@@ -443,7 +435,6 @@ export function ChatSidebar({
   const reconnect = useCallback(() => {
     setError(null);
     setModelNotice(null);
-    setPendingReloadModel(null);
     setVersion((v) => v + 1);
   }, []);
 
@@ -549,7 +540,6 @@ export function ChatSidebar({
           alwaysGlobal
           onApply={async ({ provider, model, confirmExpensiveModel }) => {
             setModelNotice(null);
-            setPendingReloadModel(null);
             const result = await api.setModelAssignment(
               {
                 confirm_expensive_model: confirmExpensiveModel,
@@ -559,12 +549,15 @@ export function ChatSidebar({
               },
               profile,
             );
-            // confirm_required => the dialog shows the expensive-model prompt
-            // and calls back; don't announce until the user confirms.
             if (!result.confirm_required) {
               refreshEffectiveModel();
-              // Ask before reloading: applying the model starts a fresh chat.
-              setPendingReloadModel(model.split("/").slice(-1)[0]);
+              const shortName = model.split("/").slice(-1)[0];
+              window.dispatchEvent(
+                new CustomEvent("indra:model-switched", {
+                  detail: { provider, model, profile: profile ?? "", source: "sidebar" },
+                }),
+              );
+              setModelNotice(`Switched model in-place to ${shortName} (chat history preserved).`);
             }
             return result;
           }}
@@ -574,17 +567,6 @@ export function ChatSidebar({
           }}
         />
       )}
-
-      <ModelReloadConfirm
-        model={pendingReloadModel}
-        onCancel={() => {
-          const m = pendingReloadModel;
-          setPendingReloadModel(null);
-          setModelNotice(
-            `Model set to ${m}. Run /new or refresh the page to apply it to this chat.`,
-          );
-        }}
-      />
     </aside>
   );
 }

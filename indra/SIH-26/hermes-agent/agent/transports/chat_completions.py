@@ -359,6 +359,14 @@ class ChatCompletionsTransport(ProviderTransport):
         path below (is_kimi, is_openrouter, ...) is only reached for unregistered providers.
         """
         sanitized = self.convert_messages(messages, model=model)
+        # Phase 4A: non-thinking targets never receive foreign reasoning,
+        # even if caller history carries it from a previous model.
+        if not params.get("supports_reasoning", False):
+            try:
+                from agent.session_sanitize import strip_foreign_reasoning as _p4a_strip
+                sanitized = _p4a_strip(sanitized)
+            except Exception:
+                pass
         _profile = params.get("provider_profile")
         if _profile:
             return self._build_kwargs_from_profile(_profile, model, sanitized, tools, params)

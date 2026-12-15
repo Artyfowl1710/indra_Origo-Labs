@@ -769,7 +769,7 @@ export default function McpPage() {
 
           return (
             <Card key={entry.name}>
-              <CardContent className="flex items-start gap-4 py-4">
+              <CardContent className="flex flex-wrap items-start gap-3 py-4 sm:flex-nowrap">
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2 mb-1 flex-wrap">
                     <span className="font-medium text-sm truncate">

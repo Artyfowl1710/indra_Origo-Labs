@@ -254,15 +254,15 @@ export default function FilesPage() {
 
   return (
     <div className="stitch-page stitch-knowledge-page flex min-w-0 max-w-full flex-col gap-4">
-      <KnowledgeStudio />
       <Toast toast={toast} />
       <PluginSlot name="files:top" />
       <StitchPageMasthead
-        section="KNOWLEDGE"
-        title="Your knowledge, within reach."
-        description="Browse files, upload source material, and keep your workspace organized."
+        section="KNOWLEDGE & WORKSPACE FILES"
+        title="Find the context behind your work."
+        description="Search your knowledge library, manage local files, and review which folders Indra can access."
         meta={listing ? <span>{listing.entries.length} ITEMS</span> : undefined}
       />
+      <KnowledgeStudio />
       <input
         ref={fileInputRef}
         type="file"

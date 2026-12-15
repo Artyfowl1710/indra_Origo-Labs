@@ -7,4 +7,4 @@ Cryptographic verification is not proof that a model's statement is true. It doe
 
 Analytics are local observations. Compression, auxiliary vision calls, retries and provider-side billing can differ from local token counts. Use provider billing as authoritative for spend. A selected model in settings is weaker evidence than the actual recorded call attribution plus observed output; inspect both.
 
-Do not publish complete personal logs or conversation databases as "proof." The gallery shows a reviewed view of the demo ledger. A real provider key, phone session or signing key is never required for a judge to inspect the public example.
+Do not publish complete personal logs or conversation databases as "proof." The gallery shows a reviewed view of the demo ledger. A real provider key, phone session or signing key is never required to inspect the public example.

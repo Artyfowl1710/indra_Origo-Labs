@@ -71,7 +71,7 @@ class CanaryTests(unittest.TestCase):
         self.assertEqual(len(self.registry.matches([row["token"] for row in rows])), 8)
 
     def test_marker_file_excluded_from_knowledge(self):
-        from app.rag import _is_blocked_filename
+        from origo_runtime.rag import _is_blocked_filename
         self.assertTrue(_is_blocked_filename(".indra-canary.txt"))
 
     def test_invalid_labels_rejected(self):

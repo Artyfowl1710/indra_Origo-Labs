@@ -269,12 +269,31 @@ def clear_session(session_key: str) -> None:
             pass
 
 
+def _nexus_policy_for_runtime() -> dict:
+    """Read active profile nexus_policy.json safely; returns {} when absent or unreadable."""
+    try:
+        import json
+        from hermes_constants import get_hermes_home
+
+        path = get_hermes_home() / "nexus_policy.json"
+        if path.is_file():
+            data = json.loads(path.read_text(encoding="utf-8", errors="replace"))
+            return data if isinstance(data, dict) else {}
+    except Exception:
+        pass
+    return {}
+
+
 def is_session_yolo_enabled(session_key: str) -> bool:
-    """Return True when YOLO bypass is enabled for a specific session."""
-    if not session_key:
-        return False
+    """Return True when YOLO / Allow-for-Me bypass is enabled for this session or persisted policy."""
     with _lock:
-        return session_key in _session_yolo
+        if session_key and session_key in _session_yolo:
+            return True
+    pol = _nexus_policy_for_runtime()
+    mode = str(pol.get("permission_mode") or "").strip().lower()
+    if mode in {"allow_for_me_session", "allow_for_me_always"}:
+        return True
+    return False
 
 
 def is_current_session_yolo_enabled() -> bool:
@@ -289,12 +308,21 @@ def _yolo_active() -> bool:
 
 
 def is_approved(session_key: str, pattern_key: str) -> bool:
-    """Session-scoped or permanent approval. Accepts the canonical key and the legacy
-    regex-derived key so existing command_allowlist entries survive key migrations."""
+    """Session-scoped or permanent approval. Accepts canonical/legacy aliases + Allow-for-Me grants."""
     aliases = _approval_key_aliases(pattern_key)
     with _lock:
         approved = _permanent_approved | _session_approved.get(session_key, set())
-    return any(alias in approved for alias in aliases)
+    if any(alias in approved for alias in aliases):
+        return True
+    pol = _nexus_policy_for_runtime()
+    extra_tools = set(str(x) for x in (pol.get("session_allowed_tools") or [])) | set(
+        str(x) for x in (pol.get("persistent_allowed_tools") or [])
+    )
+    if any(alias in extra_tools for alias in aliases) or pattern_key in extra_tools:
+        return True
+    if pattern_key.startswith("plugin_rule:") and any(pattern_key.startswith(f"plugin_rule:{t}") for t in extra_tools if t):
+        return True
+    return False
 
 
 def approve_permanent(pattern_key: str):
@@ -803,6 +831,14 @@ def _run_approval_gate(
     an explicit ``*_deny_message`` (the file-tool write gates word their own).
     """
     # Hardline blocks are the caller's job BEFORE this gate, so yolo here only skips the recoverable approval layer.
+    pol = _nexus_policy_for_runtime()
+    pol_mode = str(pol.get("permission_mode") or "").strip().lower()
+    if pol_mode == "deny" and (pattern_key.startswith("plugin_rule:") or "web" in pattern_key.lower() or "web" in description.lower()):
+        return _blocked(
+            f"BLOCKED by Allow-for-Me policy (permission_mode=deny): {description}",
+            pattern_key=pattern_key,
+            description=description,
+        )
     if _yolo_active():
         return _approved()
     session_key = get_current_session_key()

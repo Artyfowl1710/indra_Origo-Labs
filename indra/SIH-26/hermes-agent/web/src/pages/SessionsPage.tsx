@@ -1,3 +1,4 @@
+import { StitchPageMasthead } from "@/components/StitchPageMasthead";
 import {
   useEffect,
   useLayoutEffect,
@@ -33,7 +34,6 @@ import {
   Archive,
 } from "lucide-react";
 import { api } from "@/lib/api";
-import { StitchPageMasthead } from "@/components/StitchPageMasthead";
 import { formatSessionPruneResult } from "@/lib/session-prune";
 import { shouldRefreshSessions } from "@/lib/session-refresh";
 import {
@@ -1597,9 +1597,9 @@ export default function SessionsPage() {
     <div className="stitch-page stitch-projects-page flex min-w-0 w-full max-w-full flex-col gap-4">
       <PluginSlot name="sessions:top" />
       <StitchPageMasthead
-        section="PROJECTS"
-        title="Work that moves from intent to outcome."
-        description="Create, monitor, and reopen agent workspaces without losing the decisions, files, or execution history behind them."
+        section="SESSIONS & HISTORY"
+        title="Pick up where the work left off."
+        description="Reopen saved conversations and review the decisions, files, and activity behind them."
         meta={<><span>LIVE WORKSPACES</span><span>AUDIT READY</span><span>HUMAN CONTROLLED</span></>}
       />
       <Toast toast={toast} />
