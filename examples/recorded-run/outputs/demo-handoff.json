@@ -17,6 +17,6 @@
   ],
   "remaining_limitations": "Fictional rules only; no deployment or phone verification; local evidence only.",
   "next_safe_action": "Run python verify_demo.py to confirm 0 exit before sharing.",
-  "model": "meta-models/muse-spark-open-1026",
-  "provider": "baseten"
+  "model": "configured model",
+  "provider": "configured provider"
 }

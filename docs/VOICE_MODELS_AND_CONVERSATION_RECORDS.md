@@ -2,19 +2,11 @@
 
 Indra is built by Origo Labs. Open **Chat → Voice Mode** and choose a model in the generic **Model** selector. The currently connected native audio service provides the Gemini options. Keys stay on the backend; the renderer uses an authenticated [local Live voice bridge](LIVE_VOICE_BRIDGE.md). Quotas and session limits still apply.
 
-## Add Baseten / Muse Spark Open
+## Add a hosted voice-compatible model
 
-In Change model, choose **Add API key or model endpoint** (also available in Runtime), choose **Use Baseten · Muse Spark Open · Hackathon**, enter your Baseten key and save. The preset uses:
+In Change model, choose **Add API key or model endpoint** (also available in Runtime), enter the provider details and save. Reopen Voice Mode to refresh its selector. The connection uses audio input for transcription, the selected model for text reasoning with project Knowledge, and device speech for playback. It is a turn-based speech pipeline. Computer execution requires the coding agent and its existing approval controls.
 
-- Base URL: `https://inference.baseten.co/v1`
-- Model: `meta-models/muse-spark-open-1026`
-- **Offer this model in Voice mode** enabled
-
-Reopen Voice Mode to refresh its selector. This connection uses audio input for transcription, the selected model for text reasoning with project Knowledge, and device speech for playback. It is a turn-based speech pipeline. Computer execution requires the coding agent and its existing approval controls.
-
-The adapter follows [Baseten's model announcement](https://www.baseten.co/resources/changelog/muse-spark-open-and-nemotron-35-super-vl-available-on-baseten/) and [Meta's Baseten examples](https://github.com/meta-models/meta-oss-cookbook/blob/main/muse-spark/hosted/baseten.md). Muse Spark Open accepts audio input and returns text. Native bidirectional audio protocols require a dedicated adapter; an arbitrary OpenAI-compatible text endpoint does not become a native audio model automatically.
-
-Contract tests cover the request shape, named connection selection and credential handling. A real Baseten request remains unverified until a working key is supplied. Device speech availability depends on the voices installed on the computer. Other enabled text endpoints use the configured transcription service when native audio transcription is unavailable.
+Native bidirectional audio protocols require a dedicated adapter; an arbitrary OpenAI-compatible text endpoint does not become a native audio model automatically. Contract tests cover the request shape, named connection selection and credential handling. Device speech availability depends on the voices installed on the computer. Other enabled text endpoints use the configured transcription service when native audio transcription is unavailable.
 
 ## Document conversations and actions
 

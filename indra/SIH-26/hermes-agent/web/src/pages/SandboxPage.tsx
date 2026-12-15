@@ -1,3 +1,4 @@
+import { StitchPageMasthead } from "@/components/StitchPageMasthead";
 import { useCallback, useEffect, useState } from "react";
 import { ArrowUpRight, CheckCircle2, Laptop, Package, RefreshCw, ShieldCheck, Terminal } from "lucide-react";
 import { Link } from "react-router";
@@ -67,15 +68,11 @@ export default function SandboxPage() {
 
   return (
     <main className="stitch-page indra-product-page">
-      <div className="indra-page-heading">
-        <div>
-          <span>EXECUTION ENVIRONMENT & SANDBOX</span>
-          <h1>Work within your perimeter.</h1>
-          <p>
-            Choose where INDRA executes commands, code, and document tools. Switch between Local Host and Docker Sandbox in one click without reconfiguring skills or paths.
-          </p>
-        </div>
-        <button
+      <StitchPageMasthead
+      section="SANDBOX & EXECUTION"
+      title="Choose where work can run."
+      description="Run commands and tools on your local host or switch to a Docker sandbox for isolation."
+      actions={<button
           type="button"
           className="indra-icon-action"
           onClick={() => void refresh()}
@@ -83,8 +80,8 @@ export default function SandboxPage() {
           aria-label="Refresh sandbox status"
         >
           <RefreshCw size={18} className={loading || switching ? "animate-spin" : ""} />
-        </button>
-      </div>
+        </button>}
+    />
 
       {feedback && (
         <div

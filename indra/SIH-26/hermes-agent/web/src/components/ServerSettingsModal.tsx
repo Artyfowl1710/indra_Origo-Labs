@@ -18,6 +18,7 @@ import {
   X,
   Zap,
 } from "lucide-react";
+import { fetchJSON } from "@/lib/api";
 
 interface ServerStatus {
   connected: boolean;
@@ -121,8 +122,7 @@ export function ServerSettingsModal({ isOpen, onClose, onSaved,conversation }: S
   useEffect(() => {
     if (!isOpen) return;
 
-    fetch("/api/indra/server-status")
-      .then((res) => res.json())
+    fetchJSON<ServerStatus>("/api/indra/server-status")
       .then((data: ServerStatus) => {
         setStatus(data);
         if (data.server_url) setServerUrl(data.server_url);
@@ -141,12 +141,11 @@ export function ServerSettingsModal({ isOpen, onClose, onSaved,conversation }: S
     setLoading(true);
     setTestResult(null);
     try {
-      const res = await fetch("/api/indra/test-connection", {
+      const data = await fetchJSON<NonNullable<typeof testResult>>("/api/indra/test-connection", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ server_url: serverUrl, api_key: apiKey }),
       });
-      const data = await res.json();
       setTestResult(data);
     } catch (err) {
       setTestResult({
@@ -176,12 +175,11 @@ export function ServerSettingsModal({ isOpen, onClose, onSaved,conversation }: S
         payload.artifactory_token = artifactoryToken;
       }
 
-      const res = await fetch("/api/indra/configure-server", {
+      const data = await fetchJSON<{ ok: boolean; message?: string }>("/api/indra/configure-server", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
-      const data = await res.json();
       if (data.ok) {
         if (onSaved) onSaved();
         onClose();
@@ -199,12 +197,11 @@ export function ServerSettingsModal({ isOpen, onClose, onSaved,conversation }: S
     setReindexing(true);
     setReindexMsg(null);
     try {
-      const res = await fetch("/api/indra/rag-reindex", {
+      const data = await fetchJSON<{ message: string }>("/api/indra/rag-reindex", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ vault_path: vaultPath }),
       });
-      const data = await res.json();
       setReindexMsg(data.message);
     } catch (err) {
       setReindexMsg(`Indexing failed: ${String(err)}`);

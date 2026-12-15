@@ -25,4 +25,4 @@ Native Windows UI automation, real Chromium click-through, keyboard/screen reade
 
 ## Scope limits
 
-Outcome Review is a local feedback log, not an automatic learning mechanism, model benchmark, calibrated confidence estimate, or research-grade user study. The HMI static audit is a source heuristic and is not WCAG conformance certification. No guarantee is made that this product will win a hackathon or award; those depend on judging criteria, execution quality, competitors, and evidence shown during the demo.
+Outcome Review is a local feedback log, not an automatic learning mechanism, model benchmark, calibrated confidence estimate, or research-grade user study. The HMI static audit is a source heuristic and is not WCAG conformance certification.

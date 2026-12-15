@@ -25,4 +25,4 @@ Broader imported API/build tests are not green. The focused rerun still shows te
 
 The passing chat and file retrieval checks are live Dots integration tests of the imported agent, not proof that every GUI action works with Dots. Live GUI chat attachment flow, cancellation and recovery, full edit/review/apply/undo flow, document generation invoked by the model, local microphone transcription, speech playback, Docker sandbox execution, RAG ingestion/retrieval with the configured library, installer upgrades/uninstall, and independent security testing remain incomplete. No user microphone content was captured. No local-model test was run in this phase.
 
-Original working SIH-26-main files were read only. Runtime fixtures and generated reports stay under ignored data/test-results and must not enter source archives or commits.
+Runtime fixtures and generated reports stay under ignored data/test-results and must not enter source archives or commits.

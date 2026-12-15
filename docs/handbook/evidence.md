@@ -1,12 +1,8 @@
-# Evidence and features beyond three minutes
+# Product evidence
 
-The main [three-minute real-footage demo](https://github.com/Artyfowl1710/indra_Origo-Labs/releases/download/v1.8.0-rc.1/Indra-real-footage-3min.mp4) is the same film prepared for the submission and X. It uses a separate synthetic English narrator, original music, captions and actual video clips throughout. It opens on the running animated product front page and includes the supplied Docker walkthrough. Cuts remove waiting; speed changes are labelled. No held screenshot scenes or simulated model responses are used. The phone task is separate, usage is a local estimate, and the recorded Docker terminal mode mounts the selected project.
+The [real-footage demo](https://github.com/Artyfowl1710/indra_Origo-Labs/releases/download/v1.8.0-rc.1/Indra-real-footage-3min.mp4) uses actual product footage and a separate narrated track. It opens on the running animated product front page and includes the Docker walkthrough. Cuts remove waiting and are labelled where playback speed changes. No held screenshot scenes or simulated model responses are used.
 
 ## Real recording evidence
-
-![Selected Meta model, real held frame](../media/real-model.webp)
-
-The selected model is Baseten / meta-models/muse-spark-open-1026. Settings alone do not prove every call; inspect the task output and audit in the recording as well.
 
 ![Actual recorded test output](../media/real-tests.webp)
 

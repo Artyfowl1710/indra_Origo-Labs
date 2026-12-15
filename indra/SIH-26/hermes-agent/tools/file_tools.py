@@ -1137,11 +1137,13 @@ def _handle_write_file(args, **kw):
         )
     if "content" not in args:
         return tool_error(
-            "write_file: missing required field 'content'. The tool call included a "
+            "write_file: missing required field 'content' (received keys: "
+            f"{sorted(args.keys())}; expected: path, content). The tool call included a "
             "path but no content argument — this is almost always a dropped-arg bug "
-            "under context pressure. Re-emit the tool call with the full content "
-            "payload, or use execute_code with hermes_tools.write_file() for very "
-            "large files."
+            "under context pressure. Call was NOT executed. Fix: for large files, "
+            "write part 1 (<=8000 chars) now, then append remaining parts via "
+            "execute_code in <=8000-char chunks, printing the byte count after each "
+            "append; or re-emit with the full content payload."
         )
     if not isinstance(args["content"], str):
         return tool_error(

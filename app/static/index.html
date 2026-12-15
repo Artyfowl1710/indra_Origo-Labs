@@ -290,6 +290,17 @@
 
     <section class="panel page" id="p-permissions" aria-label="Permission center">
       <div class="page-intro"><small>SAFETY · AUTONOMY · TRUST</small><h1>You decide what <em>can happen.</em></h1><p>Network, plugins and Docker commands pause before they run. Workspace edits remain proposals until you approve their diffs. These controls are local to this workstation.</p></div>
+      <section class="card permission-card" aria-labelledby="acl-title">
+        <h2 id="acl-title">Knowledge access rules</h2>
+        <p>read_allowed: full text. execute_without_view: derived information and metadata only. denied: hidden.</p>
+        <p>Unlisted paths default to execute-without-view when rules exist.</p>
+        <ul id="acl-rules"></ul>
+        <form id="acl-form"><label>Path prefix <input name="path_prefix" required maxlength="240"></label>
+          <label>Access tier <select name="tier"><option>execute_without_view</option><option>read_allowed</option><option>denied</option></select></label>
+          <button class="btn" type="submit">Save rule</button></form>
+        <small>Save an existing prefix to update its tier. Rule deletion is unavailable.</small>
+        <p id="acl-status" role="status"></p>
+      </section>
       <div class="split permission-grid">
         <div class="card permission-card">
           <div class="cardhead"><span>AGENT NETWORK POLICY</span><span id="network-policy-badge" class="readonly-label">ASK FIRST</span></div>

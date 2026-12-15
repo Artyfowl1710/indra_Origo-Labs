@@ -1,3 +1,4 @@
+import { StitchPageMasthead } from "@/components/StitchPageMasthead";
 import { useEffect, useLayoutEffect, useRef, useState, useMemo } from "react";
 import {
   Code,
@@ -51,7 +52,6 @@ import { Badge } from "@nous-research/ui/ui/components/badge";
 import { useI18n } from "@/i18n";
 import { usePageHeader } from "@/contexts/usePageHeader";
 import { PluginSlot } from "@/plugins";
-import { StitchPageMasthead } from "@/components/StitchPageMasthead";
 
 /* ------------------------------------------------------------------ */
 /*  Helpers                                                            */
@@ -437,8 +437,8 @@ export default function ConfigPage() {
       <Toast toast={toast} />
       <StitchPageMasthead
         section="WORKSPACE SETTINGS"
-        title="Make INDRA yours."
-        description="Adjust models, memory, security, and integrations. Select a section to see its settings."
+        title="Make Indra work the way you do."
+        description="Adjust models, memory, security, and integrations from one place."
         meta={<span>{categories.length} SECTIONS</span>}
       />
       <div className="stitch-config-toolbar flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">

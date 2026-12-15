@@ -31,4 +31,4 @@ An actual local Qwen 3.5 4B model invoked the tool through the standard `tool_ca
 
 The native fixture uses a deterministic loopback model provider to exercise normal prompt → model tool → SQLite → title event → sidebar paths. It verifies API persistence and reopening, then independently retains voice-only recording/export, folder, memory, Knowledge and usage checks. Its workspace is an empty temporary host folder, so fixture execution does not inherit the source checkout as project context. No cloud credential or real microphone is used. The main user session was not restarted, and the SIH reference folder was not changed.
 
-Evidence is under `data/test-results/chat-title-*` and the native acceptance JSON. The rebuilt backend/plugin and UI load together on the next normal app launch. Overall product acceptance remains in [the complete ledger](PRODUCT_GOAL_ACCEPTANCE.md).
+Evidence is under `data/test-results/chat-title-*` and the native acceptance JSON. The rebuilt backend/plugin and UI load together on the next normal app launch.

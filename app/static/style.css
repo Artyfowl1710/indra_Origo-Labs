@@ -338,3 +338,6 @@ body.focus-mode .side{display:none}body.focus-mode header{height:48px}body.focus
   .side .session-area,.side .workspace-label{display:none}
 }
 @media(prefers-reduced-motion:reduce){.rag-page *{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
+
+.permission-modal:not([hidden]){z-index:2147483647}
+.permission-modal .permission-dialog{max-height:calc(100dvh - 40px);overflow-y:auto}

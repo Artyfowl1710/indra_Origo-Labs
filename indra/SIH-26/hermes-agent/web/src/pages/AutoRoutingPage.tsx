@@ -1,3 +1,4 @@
+import { StitchPageMasthead } from "@/components/StitchPageMasthead";
 import { useCallback, useEffect, useState } from "react";
 import { ArrowUpRight, RefreshCw, Route } from "lucide-react";
 import { Link } from "react-router";
@@ -26,7 +27,12 @@ export default function AutoRoutingPage() {
   useEffect(() => { void refresh(); }, [refresh]);
 
   return <main className="stitch-page indra-product-page">
-    <div className="indra-page-heading"><div><span>AUTO ROUTING</span><h1>The right model for the work.</h1><p>See the active model and specialist assignments used by INDRA. Selection for an individual request appears in its live session.</p></div><button type="button" className="indra-icon-action" onClick={() => void refresh()} disabled={loading} aria-label="Refresh routing"><RefreshCw size={18} /></button></div>
+    <StitchPageMasthead
+      section="AUTO ROUTING & SPECIALISTS"
+      title="Give each task the right model."
+      description="Review the active model and specialist assignments. Each request shows which model it used in the session."
+      actions={<button type="button" className="indra-icon-action" onClick={() => void refresh()} disabled={loading} aria-label="Refresh routing"><RefreshCw size={18} /></button>}
+    />
     {loading && !assignments && !model && <IndraState title="Loading model assignments…" />}
     {error && <IndraState title="Routing unavailable" description={error} tone="error" action={<button type="button" onClick={() => void refresh()}>Try again</button>} />}
     <ParallelWorkSettings />
