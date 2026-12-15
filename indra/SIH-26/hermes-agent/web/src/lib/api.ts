@@ -2315,6 +2315,7 @@ export interface ModelsAnalyticsModelEntry {
 }
 
 export interface ModelsAnalyticsResponse {
+  context_savings?: { model: string; before: number; after: number; passes: number }[];
   coverage?:UsageCoverageInfo;
   by_task?:{task:string;input_tokens:number;output_tokens:number;total_tokens?:number;api_calls:number}[];
   models: ModelsAnalyticsModelEntry[];

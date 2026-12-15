@@ -130,6 +130,24 @@ def get_consolidate() -> bool:
     return bool(_load_config().get("consolidate", DEFAULT_CONSOLIDATE))
 
 
+def get_consolidate_mode() -> str:
+    """Phase 2: ``propose|off`` consolidation governance (default ``propose``).
+
+    - ``propose``: curator MAY draft consolidations, but only as diff-approved
+      proposals (self_upgrade gate). Never silent mutation.
+    - ``off``: legacy behavior — no consolidation proposals at all.
+    A legacy boolean ``consolidate: true`` is honored as ``propose`` (still
+    diff-approved), never as silent-apply.
+    """
+    cfg = _load_config()
+    raw = str(cfg.get("consolidate_mode", "") or "").strip().lower()
+    if raw in {"propose", "off"}:
+        return raw
+    if bool(cfg.get("consolidate", DEFAULT_CONSOLIDATE)):
+        return "propose"
+    return "propose"  # safe default: propose-only (diff-approved), never silent
+
+
 # --- Idle / interval check ---
 
 def _parse_iso(ts: Optional[str]) -> Optional[datetime]:

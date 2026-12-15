@@ -2,10 +2,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
 import { ArrowUp, Brain, Check, ChevronDown, ChevronLeft, ChevronRight, CircleCheck, Code2, Eye, FileCode, FileSpreadsheet, FileText, Headphones, HelpCircle, Lightbulb, Mic, MicOff, MessageSquarePlus, Paperclip, Presentation, Send, Settings, ShieldAlert, Sparkles, Square, Terminal, Wrench, X } from "lucide-react";
 import { GatewayClient, type GatewayEvent } from "@/lib/gatewayClient";
-import { api } from "@/lib/api";
+import { api, fetchJSON } from "@/lib/api";
 import { ChatSessionList } from "@/components/ChatSessionList";
 import { ModelPickerDialog } from "@/components/ModelPickerDialog";
-import { ModelReloadConfirm } from "@/components/ModelReloadConfirm";
 import { useProfileScope } from "@/contexts/useProfileScope";
 import { Markdown } from "@/components/Markdown";
 import { ArtifactViewerModal } from "@/components/ArtifactViewerModal";
@@ -170,12 +169,12 @@ export default function ConversationPage({ isActive = true }: { isActive?: boole
   const [storedSessionId,setStoredSessionId]=useState("");
   const [goalNotice,setGoalNotice]=useState("");
   const [recordVoice,setRecordVoice]=useState<((entries:RecordInput[])=>Promise<void>)|undefined>();
-  const [pendingReloadModel, setPendingReloadModel] = useState<string | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [recording, setRecording] = useState(false);
   const [pendingApproval, setPendingApproval] = useState<PendingApproval | null>(null);
   const [pendingClarify, setPendingClarify] = useState<PendingClarify | null>(null);
   const [clarifyAnswer, setClarifyAnswer] = useState("");
+  const [permissionMode, setPermissionMode] = useState<string>("ask");
   const [selectedArtifactPath, setSelectedArtifactPath] = useState<string | null>(null);
   const [artifactProblem,setArtifactProblem]=useState<{path:string;message:string}|null>(null);
   const artifactRequest=useRef(0);
@@ -201,7 +200,28 @@ export default function ConversationPage({ isActive = true }: { isActive?: boole
       .then((res) => res.json())
       .then((data) => setServerStatus(data))
       .catch(() => {});
-  }, []);
+    void fetchJSON<{ permission_mode?: string }>("/api/nexus/policy")
+      .then((p) => { if (p?.permission_mode) setPermissionMode(p.permission_mode); })
+      .catch(() => {});
+  }, [isActive]);
+
+  const updatePermissionMode = useCallback(async (nextMode: string) => {
+    const previous = permissionMode;
+    setPermissionMode(nextMode);
+    try {
+      const updated = await fetchJSON<{ permission_mode?: string }>("/api/nexus/policy", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ permission_mode: nextMode }),
+      });
+      if (updated?.permission_mode) {
+        setPermissionMode(updated.permission_mode);
+      }
+    } catch (cause) {
+      setPermissionMode(previous);
+      setError(cause instanceof Error ? cause.message : "Could not save Allow-for-Me mode.");
+    }
+  }, [permissionMode]);
 
   useEffect(() => {
     fetchServerStatus();
@@ -485,6 +505,7 @@ export default function ConversationPage({ isActive = true }: { isActive?: boole
   const handleRespondApproval = useCallback(async (choice: string) => {
     if (!pendingApproval || !clientRef.current || !sessionRef.current) return;
     const rid = pendingApproval.requestId;
+    const toolGrantKey = (pendingApproval.tool || pendingApproval.command || "").trim().slice(0, 140);
     setPendingApproval(null);
     try {
       await clientRef.current.request("approval.respond", {
@@ -492,6 +513,16 @@ export default function ConversationPage({ isActive = true }: { isActive?: boole
         request_id: rid,
         choice,
       });
+      if ((choice === "session" || choice === "always") && toolGrantKey) {
+        const payload = choice === "session"
+          ? { session_allow_tool: toolGrantKey }
+          : { always_allow_tool: toolGrantKey };
+        await fetchJSON("/api/nexus/policy", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+      }
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Failed to send approval response.");
     }
@@ -517,10 +548,107 @@ export default function ConversationPage({ isActive = true }: { isActive?: boole
     }
   }, [pendingClarify]);
 
-  const applyModel = useCallback(async ({ provider, model, confirmExpensiveModel }: { provider: string; model: string; confirmExpensiveModel?: boolean }) => {
-    const result = await api.setModelAssignment({ scope: "main", provider, model, confirm_expensive_model: confirmExpensiveModel }, scopedProfile);
-    if (!result.confirm_required) setPendingReloadModel(model);
-    return result;
+  const applyModel = useCallback(
+    async ({
+      provider,
+      model,
+      confirmExpensiveModel,
+    }: {
+      provider: string;
+      model: string;
+      confirmExpensiveModel?: boolean;
+    }) => {
+      const cleanModel = String(model || "").trim();
+      const cleanProvider = String(provider || "").trim();
+      if (clientRef.current && sessionRef.current) {
+        const switchArg = cleanProvider
+          ? `--provider ${cleanProvider} --global ${cleanModel}`
+          : `--global ${cleanModel}`;
+        try {
+          const rpcRes = await clientRef.current.request<{
+            value?: string;
+            confirm_required?: boolean;
+            confirm_message?: string;
+            warning?: string;
+            deferred?: boolean;
+          }>("config.set", {
+            session_id: sessionRef.current,
+            key: "model",
+            value: switchArg,
+            ...(confirmExpensiveModel ? { confirm_expensive_model: true } : {}),
+          });
+          if (rpcRes?.confirm_required) {
+            return {
+              ok: false,
+              confirm_required: true,
+              confirm_message: rpcRes.confirm_message || rpcRes.warning || "Confirm switching to this model.",
+            };
+          }
+          const nextModel = String(rpcRes?.value || cleanModel);
+          setCurrentModel(nextModel);
+          setGoalNotice(
+            rpcRes?.deferred
+              ? `Queued in-place switch to ${nextModel} for next turn (conversation preserved).`
+              : `Switched model live in-place to ${nextModel} (conversation preserved).`,
+          );
+          window.dispatchEvent(
+            new CustomEvent("indra:model-switched", {
+              detail: { provider: cleanProvider, model: nextModel, profile: scopedProfile ?? "", source: "conversation" },
+            }),
+          );
+          return { ok: true, model: nextModel, provider: cleanProvider };
+        } catch {
+          // Fall back to config persistence below if WS session RPC could not complete.
+        }
+      }
+      const result = await api.setModelAssignment(
+        { scope: "main", provider: cleanProvider, model: cleanModel, confirm_expensive_model: confirmExpensiveModel },
+        scopedProfile,
+      );
+      if (!result.confirm_required) {
+        setCurrentModel(cleanModel);
+        setGoalNotice(`Saved main model ${cleanModel}.`);
+        window.dispatchEvent(
+          new CustomEvent("indra:model-switched", {
+            detail: { provider: cleanProvider, model: cleanModel, profile: scopedProfile ?? "", source: "conversation" },
+          }),
+        );
+      }
+      return result;
+    },
+    [scopedProfile],
+  );
+
+  useEffect(() => {
+    const onExternalModelSwitch = (event: Event) => {
+      const detail = (event as CustomEvent<{ provider?: string; model?: string; profile?: string; source?: string }>).detail;
+      if (!detail || detail.source === "conversation" || !detail.model) return;
+      if ((detail.profile ?? "") !== (scopedProfile ?? "")) return;
+      if (!clientRef.current || !sessionRef.current) {
+        setCurrentModel(detail.model);
+        return;
+      }
+      const switchArg = detail.provider
+        ? `--provider ${detail.provider} --global ${detail.model}`
+        : `--global ${detail.model}`;
+      void clientRef.current
+        .request<{ value?: string; deferred?: boolean }>("config.set", {
+          session_id: sessionRef.current,
+          key: "model",
+          value: switchArg,
+          confirm_expensive_model: true,
+        })
+        .then((res) => {
+          const applied = String(res?.value || detail.model);
+          setCurrentModel(applied);
+          setGoalNotice(`Switched live model in-place to ${applied}.`);
+        })
+        .catch(() => {
+          setCurrentModel(detail.model || "");
+        });
+    };
+    window.addEventListener("indra:model-switched", onExternalModelSwitch);
+    return () => window.removeEventListener("indra:model-switched", onExternalModelSwitch);
   }, [scopedProfile]);
 
   const send = useCallback(async () => {
@@ -621,8 +749,8 @@ export default function ConversationPage({ isActive = true }: { isActive?: boole
       <div className="mt-3 min-h-0 flex-1 overflow-auto">
         <ProjectPane selected={projectId} onSelect={(project:Project|null)=>{if(sessionRef.current)void clientRef.current?.request("session.interrupt",{session_id:sessionRef.current}).catch(()=>{});newChat();setCitations([]);setParams(project?{project:project.id}:{});}}/>
         <ProjectGoalPanel gateway={ready?clientRef.current:null} session={ready?sessionRef.current:""} active={isActive} onControl={controlGoal}/>
-        <ArtifactsListCard onSelectArtifact={(p) => void openArtifact(p)} className="mb-3" />
         <ChatSessionList activeSessionId={resume} profile={scopedProfile} onNewChat={newChat} />
+        <ArtifactsListCard onSelectArtifact={(p) => void openArtifact(p)} className="mb-3" />
       </div>
       </>}
     </aside>
@@ -763,13 +891,22 @@ export default function ConversationPage({ isActive = true }: { isActive?: boole
                   >
                     <Check size={14} /> Approve (Once)
                   </button>
-                  {pendingApproval.choices?.includes("session") && (
+                  {(pendingApproval.choices?.includes("session") || !pendingApproval.choices) && (
                     <button
                       type="button"
                       onClick={() => void handleRespondApproval("session")}
                       className="indra-action-btn-session"
                     >
-                      Always Allow for Session
+                      Allow for me (session)
+                    </button>
+                  )}
+                  {(pendingApproval.choices?.includes("always") || !pendingApproval.choices) && (
+                    <button
+                      type="button"
+                      onClick={() => void handleRespondApproval("always")}
+                      className="indra-action-btn-session"
+                    >
+                      Always allow for me
                     </button>
                   )}
                   <button
@@ -901,7 +1038,7 @@ export default function ConversationPage({ isActive = true }: { isActive?: boole
         <div className="indra-attachment-chips">{attachments.map((file,index)=><span key={`${file.name}-${index}`}><Paperclip size={13}/>{file.name}<button type="button" aria-label={`Remove ${file.name}`} onClick={()=>setAttachments(current=>current.filter((_,i)=>i!==index))}><X size={13}/></button></span>)}</div>
         {citations.length>0&&<div className="indra-citations" aria-label="Retrieved document sources">{citations.map(c=><span key={c.id}>[{c.id}] {c.filename}</span>)}</div>}
           {attachment && isImageAttachment(attachment) && <p className="mb-2 text-xs text-[#4c5557]">Images are sent to your configured vision route for analysis.</p>}
-        <div className="indra-composer-tools mb-2 flex items-center gap-2">
+        <div className="indra-composer-tools mb-2 flex flex-wrap items-center gap-1.5">
           <input ref={fileInputRef} type="file" multiple className="hidden" onChange={(event) => { setAttachments(current=>[...current,...Array.from(event.target.files||[])].slice(0,32)); event.target.value = ""; }} />
           <button type="button" aria-label="Attach file" disabled={!ready || busy} onClick={() => fileInputRef.current?.click()} className="indra-chat-tool"><Paperclip size={16} /> Attach</button>
           <button
@@ -917,14 +1054,27 @@ export default function ConversationPage({ isActive = true }: { isActive?: boole
             <span className="rounded bg-emerald-200/80 px-1 py-0.2 text-[9px] font-bold text-emerald-900 tracking-wider">LIVE</span>
           </button>
           <button type="button" aria-label={recording ? "Stop voice input" : "Start voice input"} disabled={!ready} onClick={toggleVoice} className="indra-chat-tool" title="Record a voice draft; stop to transcribe with your connected speech service.">{recording ? <MicOff size={16} /> : <Mic size={16} />} {recording ? "Stop dictation" : "Dictate"}</button>
-          <button type="button" aria-label={`Current model: ${currentModel || "Loading model"}. Change model`} disabled={!ready || busy} onClick={() => setModelOpen(true)} className="indra-chat-tool indra-model-button ml-auto"><span className="truncate">{currentModel || "Loading model"}</span><ChevronDown size={15} /></button>
+          <label className="indra-chat-tool shrink-0" title="Choose Allow-for-Me permission preset">
+            <span className="text-[11px] uppercase tracking-wider opacity-70">Allow</span>
+            <select
+              aria-label="Allow for me permission mode"
+              value={permissionMode}
+              onChange={(e) => { void updatePermissionMode(e.target.value); }}
+              className="max-w-[140px] bg-transparent text-xs font-semibold outline-none cursor-pointer"
+            >
+              <option value="ask">Ask each time</option>
+              <option value="allow_for_me_session">Session allow</option>
+              <option value="allow_for_me_always">Always allow</option>
+              <option value="deny">Block web</option>
+            </select>
+          </label>
+          <button type="button" aria-label={`Current model: ${currentModel || "Loading model"}. Change model`} disabled={!ready || busy} onClick={() => setModelOpen(true)} className="indra-chat-tool indra-model-button ml-auto max-w-[230px]"><span className="truncate">{currentModel || "Loading model"}</span><ChevronDown size={15} className="shrink-0" /></button>
         </div>
         <div className="indra-composer-input flex items-end gap-2 rounded-2xl border border-[#d9dddf] bg-white p-2 shadow-sm"><textarea aria-label="Message INDRA" placeholder={ready ? "Message INDRA…" : "Connecting to INDRA…"} value={draft} disabled={!ready} rows={2} onChange={(event) => setDraft(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); void send(); } }} className="max-h-40 min-h-12 flex-1 resize-none bg-transparent px-3 py-2 outline-none" /><button type="button" aria-label={busy ? "Stop response" : "Send message"} disabled={!ready || (!busy && !draft.trim() && !attachment)} onClick={() => { if (busy) { void clientRef.current?.request("session.interrupt", { session_id: sessionRef.current }); setBusy(false); } else void send(); }} className="rounded-xl bg-[#ebf836] p-3 text-[#161b1e] disabled:opacity-40">{busy ? <Square size={18} /> : <ArrowUp size={18} />}</button></div>
         <p className="mt-2 text-center text-xs text-[#90969a]">Press Enter to send · Shift+Enter for a new line</p>
       </div>
     </section>
     {modelOpen && <ModelPickerDialog loader={options => api.getModelOptions({profile: scopedProfile, refresh: options?.refresh})} alwaysGlobal onApply={applyModel} onClose={() => setModelOpen(false)} />}
-    <ModelReloadConfirm model={pendingReloadModel} onCancel={() => { setPendingReloadModel(null); setError("Model saved. Start a new chat to use it; this conversation still uses the previous model."); }} onConfirm={() => { window.location.href = window.location.pathname; }} />
     <ArtifactViewerModal
       filePath={selectedArtifactPath}
       onClose={() => setSelectedArtifactPath(null)}

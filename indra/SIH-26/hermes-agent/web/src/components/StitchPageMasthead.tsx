@@ -1,7 +1,8 @@
-import type { ReactNode } from "react";
+import { useContext, type ReactNode } from "react";
+import { PageHeaderContext } from "@/contexts/page-header-context";
 
 type StitchPageMastheadProps = {
-  section: string;
+  section?: string;
   title: string;
   description: string;
   meta?: ReactNode;
@@ -15,15 +16,26 @@ export function StitchPageMasthead({
   meta,
   actions,
 }: StitchPageMastheadProps) {
+  const header = useContext(PageHeaderContext);
   return (
     <section className="stitch-masthead">
       <div className="stitch-masthead__copy">
-        <p className="stitch-eyebrow">INDRA / {section}</p>
-        <h2>{title}</h2>
+        {section && <p className="stitch-eyebrow">{section}</p>}
+        <h1>{title}</h1>
         <p className="stitch-masthead__description">{description}</p>
         {meta ? <div className="stitch-masthead__meta">{meta}</div> : null}
       </div>
-      {actions ? <div className="stitch-masthead__actions">{actions}</div> : null}
+      {actions || header?.end ? (
+        <div className="stitch-masthead__actions flex min-w-0 flex-wrap items-center gap-2">
+          {actions}
+          {header?.end}
+        </div>
+      ) : null}
+      {header?.afterTitle ? (
+        <div className="stitch-masthead__filters min-w-0 overflow-x-auto">
+          {header.afterTitle}
+        </div>
+      ) : null}
     </section>
   );
 }

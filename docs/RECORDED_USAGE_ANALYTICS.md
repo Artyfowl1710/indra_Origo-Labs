@@ -30,4 +30,4 @@ The real agent/SDK fixture uses a loopback provider that first returns HTTP 429,
 
 Other checks cover model switching, same-model auxiliary work, missing usage, legacy summaries, asynchronous queue draining, profile boundaries, authentication, date limits, read-only reporting and avoiding double-counted residuals. Native checks verify visible navigation, main/vision task rows, cache writes, partial-cost labels, identical Models/Analytics totals and narrow layouts. Synthetic fixture data is seeded only inside a guarded temporary desktop-test profile. The main app session and SIH reference folder are unchanged; the rebuilt UI and backend load together on the next normal launch.
 
-Local verification files are under `data/test-results/usage-analytics-*`; the rendered view is `indra-recorded-usage.png`. See [the full product acceptance ledger](PRODUCT_GOAL_ACCEPTANCE.md) for remaining scope.
+Local verification files are under `data/test-results/usage-analytics-*`; the rendered view is `indra-recorded-usage.png`.

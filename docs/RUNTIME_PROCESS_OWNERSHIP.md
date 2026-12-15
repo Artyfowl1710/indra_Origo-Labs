@@ -21,4 +21,4 @@ This extends process-lifetime guarantees, not execution permissions. Docker isol
 
 The current adapter uses CPython's Windows Popen creation handle, including the asyncio subprocess transport. Re-run the real process-tree and signed-model crash probes when changing the packaged Python version. Actual Tailscale publication and device behavior, GPU-memory recovery measurement, clean-machine packaging and the complete release audit remain open.
 
-Final repository gates passed: 225 regression tests (two skips), compilation, extensions, desktop/legacy JavaScript syntax, native IPC checks and fixture PowerShell syntax. The selected SIH-26-main reference baseline remained unchanged.
+Final repository gates passed: 225 regression tests (two skips), compilation, extensions, desktop/legacy JavaScript syntax, native IPC checks and fixture PowerShell syntax.

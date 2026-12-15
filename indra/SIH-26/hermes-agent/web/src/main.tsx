@@ -5,6 +5,7 @@ import "@astryxdesign/theme-neutral/theme.css";
 import "./index.css";
 import "./styles/indra.css";
 import "./styles/workspace.css";
+import "./styles/management.css";
 import App from "./App";
 import { SystemActionsProvider } from "./contexts/SystemActions";
 import { I18nProvider } from "./i18n";

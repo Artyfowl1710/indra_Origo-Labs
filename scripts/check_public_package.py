@@ -45,7 +45,7 @@ def main():
     if kind=='private_key' and any(x in p.parts for x in ['tests','fixtures','test-fixtures']):continue
     findings.append({'path':rel,'line':text.count('\n',0,m.start())+1,'kind':kind})
  # Current product docs are authoritative; imported/historical docs have separate upstream scope.
- docs=[ROOT/'README.md',ROOT/'HACKATHON.md',ROOT/'NOTICE.md']+list((ROOT/'docs/handbook').glob('*.md'))
+ docs=[ROOT/'README.md',ROOT/'NOTICE.md']+list((ROOT/'docs/handbook').glob('*.md'))
  for p in docs:
   text=p.read_text(encoding='utf-8')
   for match in re.finditer(r'!?\[[^\]]*\]\(([^)]+)\)',text):

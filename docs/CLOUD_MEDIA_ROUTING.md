@@ -43,7 +43,7 @@ Using the existing saved Google key and synthetic media only:
 - Running desktop model-picker API: 60 Google IDs, including specialist entries and modality metadata.
 - Native renderer: Google key dropdown, self-hosted form, image/video/audio labels, specialist label and prevention of accidental TTS-as-chat selection passed.
 
-These checks establish the named routes, not all provider models or every quota entitlement. OpenRouter live generation still needs usable quota on its configured key. Local inference remains a separate previously verified route; the original SIH reference source was not edited.
+These checks establish the named routes, not all provider models or every quota entitlement. OpenRouter live generation still needs usable quota on its configured key. Local inference remains a separate previously verified route.
 
 References: [Google Models API](https://ai.google.dev/api/models), [Google rate limits](https://ai.google.dev/gemini-api/docs/rate-limits), [Ollama authentication](https://docs.ollama.com/api/authentication), [llama.cpp server](https://github.com/ggml-org/llama.cpp/tree/master/tools/server).
 

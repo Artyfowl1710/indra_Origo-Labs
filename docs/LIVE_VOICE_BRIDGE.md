@@ -34,4 +34,4 @@ Local evidence is excluded from release archives: `data/test-results/live-bridge
 
 The extended-thinking 3.8 probe connected and spoke a filler sentence, but emitted no Knowledge tool call before timeout. Its native-tool retrieval acceptance remains open; the verified native-audio thinking model remains the default. A retrieval-assistance workaround needs implementation and real-provider verification. Human microphone/speaker quality, long-duration rotation and unsupported account models remain unverified. Baseten audio remains the separately documented turn-based adapter, not native duplex audio.
 
-Other direct SDK/HTTP integrations, TTS paths, configured webhooks/telemetry and arbitrary program egress still need mandatory canary mediation. The bridge does not provide semantic media inspection, a trained classifier or OS-wide DLP. The rest of the [full acceptance ledger](PRODUCT_GOAL_ACCEPTANCE.md) remains in scope.
+Other direct SDK/HTTP integrations, TTS paths, configured webhooks/telemetry and arbitrary program egress still need mandatory canary mediation. The bridge does not provide semantic media inspection, a trained classifier or OS-wide DLP.

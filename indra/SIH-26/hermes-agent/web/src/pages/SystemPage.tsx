@@ -1,3 +1,4 @@
+import { StitchPageMasthead } from "@/components/StitchPageMasthead";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import { SelfHostedEndpoint } from "@/components/SelfHostedEndpoint";
@@ -649,7 +650,11 @@ export default function SystemPage() {
   return (
     <div className="stitch-page indra-runtime-page flex flex-col gap-8">
       <Toast toast={toast} />
-      <div className="indra-page-heading"><div><span>RUNTIME / HARDWARE</span><h1>Your workspace at a glance.</h1><p>Live host and gateway health, with technical controls below when you need them.</p></div></div>
+      <StitchPageMasthead
+      section="RUNTIME / HARDWARE"
+      title="Your workspace at a glance."
+      description="Live host and gateway health, with technical controls below when you need them."
+    />
       {loading && !status && !stats ? <IndraState title="Loading runtime…" /> : <div className="indra-metric-grid indra-runtime-summary">
         <IndraPanel title="Gateway"><IndraMetric label="STATUS" value={status ? (status.gateway_running ? "Ready" : "Stopped") : "Unavailable"} hint={status?.gateway_state ?? undefined} /></IndraPanel>
         <IndraPanel title="Processor"><IndraMetric label="CPU" value={stats?.cpu_count ? `${stats.cpu_count} cores` : "Unavailable"} hint={typeof stats?.cpu_percent === "number" ? `${stats.cpu_percent.toFixed(0)}% in use` : undefined} /></IndraPanel>

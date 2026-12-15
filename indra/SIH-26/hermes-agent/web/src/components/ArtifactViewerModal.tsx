@@ -469,7 +469,7 @@ export function ArtifactViewerModal({ filePath, onClose, onSaved }: ArtifactView
                         onChange={(e) => setContent(e.target.value)}
                         placeholder="Write markdown or document content..."
                         spellCheck={false}
-                        className="h-full w-full resize-none rounded-xl border border-border bg-card p-4 font-mono text-sm leading-relaxed text-black placeholder-muted-foreground outline-none focus:border-foreground focus:ring-1 focus:ring-foreground shadow-xs selection:bg-slate-200"
+                        className="h-full w-full resize-none rounded-xl border border-border bg-card p-4 font-mono text-sm leading-relaxed text-card-foreground placeholder-muted-foreground outline-none focus:border-foreground focus:ring-1 focus:ring-foreground shadow-xs selection:bg-slate-200"
                       />
                     </div>
                   )}
@@ -492,7 +492,7 @@ export function ArtifactViewerModal({ filePath, onClose, onSaved }: ArtifactView
                       onChange={(e) => setContent(e.target.value)}
                       placeholder="Edit code or data..."
                       spellCheck={false}
-                      className="h-full w-full resize-none rounded-xl border border-border bg-card p-4 font-mono text-xs leading-relaxed text-black placeholder-muted-foreground outline-none focus:border-foreground focus:ring-1 focus:ring-foreground shadow-xs selection:bg-slate-200"
+                      className="h-full w-full resize-none rounded-xl border border-border bg-card p-4 font-mono text-xs leading-relaxed text-card-foreground placeholder-muted-foreground outline-none focus:border-foreground focus:ring-1 focus:ring-foreground shadow-xs selection:bg-slate-200"
                     />
                   )}
                 </div>
@@ -507,7 +507,7 @@ export function ArtifactViewerModal({ filePath, onClose, onSaved }: ArtifactView
                     <textarea
                       value={content}
                       onChange={(e) => setContent(e.target.value)}
-                      className="h-full w-full resize-none rounded-xl border border-border bg-card p-4 font-mono text-xs text-black placeholder-muted-foreground outline-none focus:border-foreground shadow-xs selection:bg-slate-200"
+                      className="h-full w-full resize-none rounded-xl border border-border bg-card p-4 font-mono text-xs text-card-foreground placeholder-muted-foreground outline-none focus:border-foreground shadow-xs selection:bg-slate-200"
                     />
                   )}
                 </div>

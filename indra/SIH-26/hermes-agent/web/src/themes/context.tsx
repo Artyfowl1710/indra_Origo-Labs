@@ -408,6 +408,7 @@ function applyTheme(theme: DashboardTheme) {
   const fallback={background:theme.palette.background.hex,foreground,card:colors.card??theme.palette.background.hex,
     "card-foreground":foreground,primary:colors.primary??theme.palette.midground.hex,
     "primary-foreground":colors.primaryForeground??theme.palette.background.hex,
+    muted: colors.muted ?? `color-mix(in srgb, ${foreground} 9%, ${colors.card ?? theme.palette.background.hex})`,
     "muted-foreground":colors.mutedForeground??foreground,border:roles["--indra-border"]};
   for(const [name,value] of Object.entries(fallback)){
     root.style.setProperty(`--${name}`,value);root.style.setProperty(`--color-${name}`,value);

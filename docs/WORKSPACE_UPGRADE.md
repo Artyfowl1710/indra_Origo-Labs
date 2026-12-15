@@ -1,6 +1,6 @@
 # Indra workspace update — 31 October 2026
 
-The product is **Indra**, by **Origo Labs**. Start it with `start_origo.bat`; the desktop starts its own loopback backend. Opening an HTML file directly is not a supported launch method. The original SIH reference folder is unchanged; its existing model weights are read by the local launcher.
+The product is **Indra**, by **Origo Labs**. Start it with `start_origo.bat`; the desktop starts its own loopback backend. Opening an HTML file directly is not a supported launch method. Configured local model weights are read by the local launcher.
 
 ## Start page and appearance
 

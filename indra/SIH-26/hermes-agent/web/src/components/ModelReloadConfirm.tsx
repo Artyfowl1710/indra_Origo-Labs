@@ -1,18 +1,10 @@
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 
 /**
- * Confirm + full-page reload after a model change.
- *
- * Changing the main model persists to config.yaml, but the RUNNING chat keeps
- * its model until its session is rebuilt. A full reload (fresh PTY session that
- * boots its agent from the just-saved config) is the reliable way to apply it —
- * the in-place hot-swap and partial remount both proved unreliable. We confirm
- * first because the reload starts a fresh chat (the current one stays resumable
- * in Sessions and the agent's memory is kept).
- *
- * Shared by the chat sidebar picker and the Models page so both behave
- * identically. `model` is the short model name awaiting confirmation, or null
- * when the dialog is closed.
+ * Legacy fallback dialog retained for explicit reload requests only.
+ * Primary model switches in ConversationPage, ChatSidebar, and ModelsPage now
+ * perform live in-place switching via config.set / indra:model-switched
+ * without discarding active chat history.
  */
 export function ModelReloadConfirm({
   model,
@@ -21,7 +13,6 @@ export function ModelReloadConfirm({
   onConfirm,
 }: {
   model: string | null;
-  /** Override the default body copy (e.g. the Models-page phrasing). */
   description?: string;
   onCancel: () => void;
   onConfirm?: () => void;
@@ -29,13 +20,13 @@ export function ModelReloadConfirm({
   return (
     <ConfirmDialog
       open={model !== null}
-      title="Switch model?"
+      title="Apply model switch?"
       description={
         description ??
-        `Switching to ${model ?? ""} starts a fresh chat. Your current chat stays in your Sessions list and the agent's memory is kept. Reload now to apply it?`
+        `Apply ${model ?? ""} to the active session?`
       }
-      confirmLabel="Reload"
-      onConfirm={onConfirm ?? (() => window.location.reload())}
+      confirmLabel={onConfirm ? "Reload" : "OK"}
+      onConfirm={onConfirm ?? onCancel}
       onCancel={onCancel}
     />
   );

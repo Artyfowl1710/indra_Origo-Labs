@@ -45,7 +45,6 @@ import {UsageCoverage} from "@/components/UsageCoverage";
 import {recordedTotal} from "@/lib/recorded-usage";
 import {useProfileScope} from "@/contexts/useProfileScope";
 import { ModelPickerDialog } from "@/components/ModelPickerDialog";
-import { ModelReloadConfirm } from "@/components/ModelReloadConfirm";
 
 const PERIODS = [
   { label: "7d", days: 7 },
@@ -258,6 +257,13 @@ function UseAsMenu({
             "This model has unusually high known pricing.",
         });
         return;
+      }
+      if (scope === "main") {
+        window.dispatchEvent(
+          new CustomEvent("indra:model-switched", {
+            detail: { provider, model, profile: "", source: "models" },
+          }),
+        );
       }
       onAssigned();
       setOpen(false);
@@ -946,9 +952,7 @@ function ModelSettingsPanel({
   const [moaModalOpen, setMoaModalOpen] = useState(false);
   const [moa, setMoa] = useState<MoaConfigResponse | null>(null);
   const [picker, setPicker] = useState<PickerTarget | null>(null);
-  const [pendingReloadModel, setPendingReloadModel] = useState<string | null>(
-    null,
-  );
+  const [modelNotice, setModelNotice] = useState<string>("");
 
   const mainProv = aux?.main.provider ?? "";
   const mainModel = aux?.main.model ?? "";
@@ -999,6 +1003,11 @@ function ModelSettingsPanel({
       </CardHeader>
 
       <CardContent className="min-w-0 space-y-3 pt-3">
+        {modelNotice && (
+          <p role="status" className="rounded border border-emerald-500/40 bg-emerald-500/10 px-3 py-2 text-xs text-foreground">
+            {modelNotice}
+          </p>
+        )}
         {/* Main row */}
         <div className="flex min-w-0 flex-col gap-2 bg-muted/20 border border-border/50 px-3 py-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
           <div className="min-w-0 flex-1">
@@ -1088,7 +1097,12 @@ function ModelSettingsPanel({
                 model,
               });
               if (!result.confirm_required) {
-                setPendingReloadModel(model.split("/").slice(-1)[0]);
+                window.dispatchEvent(
+                  new CustomEvent("indra:model-switched", {
+                    detail: { provider, model, profile: "", source: "models" },
+                  }),
+                );
+                setModelNotice(`Main model switched to ${model.split("/").slice(-1)[0]} (active sessions hot-swap in-place).`);
               }
               return result;
             }}
@@ -1104,11 +1118,6 @@ function ModelSettingsPanel({
             onClose={() => setAuxModalOpen(false)}
           />
         )}
-
-        <ModelReloadConfirm
-          model={pendingReloadModel}
-          onCancel={() => setPendingReloadModel(null)}
-        />
         {moaModalOpen && moa && (
           <MoaModelsModal
             config={moa}
@@ -1237,9 +1246,9 @@ function ScopedModelsPage({profile}:{profile:string}) {
     <div className="stitch-page stitch-models-page flex min-w-0 max-w-full flex-col gap-6">
       <PluginSlot name="models:top" />
       <StitchPageMasthead
-        section="MODEL REGISTRY"
-        title="Models, made simple."
-        description="Choose the models that power INDRA, assign specialist roles, and inspect real usage."
+        section="MODELS & USAGE"
+        title="Choose what powers your work."
+        description="Set your main model, assign specialist models, and review recorded usage."
       />
 
       <div className={cn("grid min-w-0 gap-6", data && "lg:grid-cols-2")}>
