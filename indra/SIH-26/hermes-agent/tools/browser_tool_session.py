@@ -565,9 +565,30 @@ def _run_browser_command(
     args = args or []
 
     preflight = _browser_command_preflight()
+    use_playwright = False
     if "browser_cmd" not in preflight:
-        return preflight
-    browser_cmd = preflight["browser_cmd"]
+        try:
+            from tools.playwright_browser_driver import playwright_driver_available
+            if _cloud._is_local_mode() and _engine_override != "lightpanda" and not _lp._using_lightpanda_engine() and playwright_driver_available():
+                use_playwright = True
+        except Exception:
+            pass
+        if not use_playwright:
+            return preflight
+    else:
+        browser_cmd = preflight["browser_cmd"]
+        if (
+            _install._is_npx_agent_browser_sentinel(browser_cmd)
+            and _cloud._is_local_mode()
+            and _engine_override != "lightpanda"
+            and not _lp._using_lightpanda_engine()
+        ):
+            try:
+                from tools.playwright_browser_driver import playwright_driver_available
+                if playwright_driver_available():
+                    use_playwright = True
+            except Exception:
+                pass
 
     try:
         session_info = _get_session_info(task_id)
@@ -577,6 +598,10 @@ def _run_browser_command(
     # Cleanup stops the supervisor before closing the backend; keep it stopped.
     if command != "close" and session_info.get("cdp_url"):
         _cdp._ensure_cdp_supervisor(task_id)
+
+    if use_playwright and not session_info.get("cdp_url"):
+        from tools.playwright_browser_driver import run_command as _pw_run_command
+        return _pw_run_command(task_id, command, args, timeout=timeout)
 
     # Cloud/CDP: ``--cdp <ws_url>`` (NEVER with --session: agent-browser >=0.13
     # would create a local browser and silently ignore --cdp). Local: ``--session <name>``.

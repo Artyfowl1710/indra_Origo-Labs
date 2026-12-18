@@ -95,6 +95,10 @@ def _emergency_cleanup_all_sessions():
                 _bt._recording_sessions.clear()
     # Lightpanda servers we spawned that fell out of ``_active_sessions``.
     _best_effort("Lightpanda cleanup on exit", _stop_all_lightpanda)
+    def _stop_playwright():
+        from tools.playwright_browser_driver import close_all_sessions
+        close_all_sessions()
+    _best_effort("Playwright daemon cleanup on exit", _stop_playwright)
     # Safe even if we never used the browser — owner_pid liveness protects daemons
     # owned by other live hermes processes.
     _best_effort("Orphan reap on exit", _reap_orphaned_browser_sessions)
@@ -665,6 +669,11 @@ def _cleanup_single_browser_session(task_id: str) -> None:
             _bt.logger.warning("agent-browser close failed for task %s: %s", task_id, e)
 
     _release_session_resources(task_id, session_info)
+    try:
+        from tools.playwright_browser_driver import close_session as _pw_close_session
+        _pw_close_session(task_id)
+    except Exception:
+        pass
     _bt.logger.debug("Removed task %s from active sessions", task_id)
 
 

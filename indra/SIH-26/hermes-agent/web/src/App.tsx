@@ -13,7 +13,6 @@ import {
   type ReactNode,
 } from "react";
 import { BRAND, BRAND_LABELS } from "@/config/brand";
-import { AmbientCity } from "@/components/AmbientCity";
 import { createPortal } from "react-dom";
 import {
   Routes,
@@ -207,7 +206,7 @@ function StitchTopNav({
           <Menu aria-hidden />
         </button>
         <NavLink className="stitch-wordmark" to="/overview" aria-label="INDRA overview">
-          <span className="stitch-mark"><img src={`${HERMES_BASE_PATH}/logo.png`} width={42} height={42} alt="" /></span>
+          <span className="stitch-mark"><img src={`${HERMES_BASE_PATH}/indra-logo.png`} width={42} height={42} alt="" /></span>
           <span className="origo-wordmark"><strong>{BRAND.name}</strong><small>ORIGO LABS</small></span>
         </NavLink>
         <div className="stitch-mobile-theme"><ThemeSwitcher collapsed /></div>
@@ -446,6 +445,8 @@ function partitionSidebarNav(
   return { coreItems, pluginItems };
 }
 
+const settingsRoutes = new Set(["/plugins", "/cron", "/mcp", "/channels", "/webhooks", "/profiles", "/profiles/new", "/pairing", "/env"]);
+
 const DASHBOARD_INTROS: Record<string, { section: string; title: string; description: string }> = {
   "/cron": {
     section: "AUTOMATIONS & SCHEDULES",
@@ -534,15 +535,20 @@ function buildRoutes(
       });
     } else {
       const intro = DASHBOARD_INTROS[path];
+      const content = intro ? (
+        <>
+          <StitchPageMasthead {...intro} />
+          <Component />
+        </>
+      ) : <Component />;
       routes.push({
         key: `builtin:${path}`,
         path,
-        element: intro ? (
-          <>
-            <StitchPageMasthead {...intro} />
-            <Component />
-          </>
-        ) : <Component />,
+        element: settingsRoutes.has(path) ? (
+          <div className="stitch-page indra-management-page flex flex-col gap-4">
+            {content}
+          </div>
+        ) : content,
       });
     }
   }
@@ -708,7 +714,6 @@ export default function App() {
     >
       <SelectionSwitcher />
       <FirstRunMemory />
-      <AmbientCity />
 
       <div
         aria-hidden

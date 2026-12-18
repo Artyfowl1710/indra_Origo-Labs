@@ -169,6 +169,54 @@ class Workspace:
         if not row: raise PermissionError("Project access has been revoked or was not granted")
         return dict(row)
 
+    def start_project_work(self, project):
+        grant = self.project(project)
+        if not grant:
+            raise ValueError("Choose a granted Git project first.")
+        root = Path(grant["root"]).resolve(strict=True)
+        if not (root / ".git").exists():
+            raise ValueError("Select the root folder of a Git repository with a commit.")
+        runs = self.root / "coding-runs"
+        runs.mkdir(exist_ok=True)
+        target = runs / uuid.uuid4().hex
+        try:
+            result = subprocess.run(
+                ["git", "-c", "core.hooksPath=" + os.devnull, "-C", str(root),
+                 "worktree", "add", "--detach", str(target), "HEAD"],
+                capture_output=True, timeout=120, check=False,
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+            )
+        except FileNotFoundError as exc:
+            raise ValueError("Git is required for project work.") from exc
+        except subprocess.TimeoutExpired as exc:
+            raise ValueError("Timed out preparing the project worktree.") from exc
+        if result.returncode:
+            raise ValueError("Git could not create the worktree. Check HEAD and repository permissions.")
+        return {"cwd": str(target)}
+
+    def start_project_mode(self, project):
+        """Prepare Project work: isolated Git worktree if committed repo, else direct granted folder."""
+        grant = self.project(project)
+        if not grant:
+            raise ValueError("Choose a granted project first.")
+        root = Path(grant["root"]).resolve(strict=True)
+        if not root.is_dir():
+            raise ValueError("Select an existing project folder.")
+        if (root / ".git").exists():
+            try:
+                head_check = subprocess.run(
+                    ["git", "-c", "core.hooksPath=" + os.devnull, "-C", str(root), "rev-parse", "--verify", "HEAD"],
+                    capture_output=True, timeout=30, check=False,
+                    creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+                )
+            except (FileNotFoundError, subprocess.TimeoutExpired):
+                head_check = None
+            if head_check is not None and head_check.returncode == 0:
+                worktree = self.start_project_work(project)
+                worktree["mode"] = "worktree"
+                return worktree
+        return {"cwd": str(root), "mode": "direct"}
+
     def revoke(self, project):
         self.project(project)
         with self.db() as db: db.execute("UPDATE projects SET active=0 WHERE id=?",(project,))

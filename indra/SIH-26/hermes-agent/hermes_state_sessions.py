@@ -71,6 +71,26 @@ def _workspace_key_clause(key: str) -> Tuple[str, List[str]]:
     )
 
 
+def _norm_root_sql_pair(col: str, root: str) -> Tuple[str, List[str]]:
+    clean = str(root or "").strip()
+    norm = clean.replace("\\", "/").rstrip("/")
+    if not norm:
+        return "", []
+    ci = len(norm) >= 2 and norm[1] == ":"
+    target = norm.lower() if ci else norm
+    expr = f"LOWER(REPLACE(COALESCE({col}, ''), '\\', '/'))" if ci else f"REPLACE(COALESCE({col}, ''), '\\', '/')"
+    esc = _escape_like(target)
+    return f"({expr} = ? OR {expr} LIKE ? ESCAPE '\\')", [target, f"{esc}/%"]
+
+
+def _project_root_match_sql(root: str) -> Tuple[str, List[str]]:
+    cwd_sql, cwd_params = _norm_root_sql_pair("s.cwd", root)
+    git_sql, git_params = _norm_root_sql_pair("s.git_repo_root", root)
+    if not cwd_sql:
+        return "", []
+    return f"({git_sql} OR {cwd_sql})", [*git_params, *cwd_params]
+
+
 # First user message of a session, shaped by _shape_preview() in Python.
 # The indentation is part of the list_sessions_rich SQL text.
 _PREVIEW_COL_SQL = f"""COALESCE(
@@ -91,6 +111,7 @@ def _where_sql(clauses: List[str], lead: str = "") -> str:
 def _session_filter_where(
     *, exclude_children: bool = False, source: str = None, sources: List[str] = None,
     session_key: str = None, exclude_sources: List[str] = None, cwd_prefix: str = None,
+    workspace_root: str = None, exclude_roots: List[str] = None,
     min_message_count: int = 0, archived_only: bool = False, include_archived: bool = False,
 ) -> Tuple[List[str], List[Any]]:
     """Shared ``sessions s`` WHERE builder so counts line up with listed rows. ``exclude_children``
@@ -114,11 +135,17 @@ def _session_filter_where(
         ("s.session_key = ?", [session_key] if session_key else []),
         (f"s.source NOT IN ({_session_ids_placeholders(exclude_sources or ())})", exclude_sources or []),
         (_cwd_prefix_clause(cwd_prefix) if cwd_prefix else ("", [])),
+        (_project_root_match_sql(workspace_root) if workspace_root else ("", [])),
         ("s.message_count >= ?", [min_message_count] if min_message_count > 0 else []),
     ):
         if values:
             where.append(clause)
             params.extend(values)
+    for excluded_root in (exclude_roots or ()):
+        ex_clause, ex_params = _project_root_match_sql(excluded_root)
+        if ex_clause:
+            where.append(f"NOT {ex_clause}")
+            params.extend(ex_params)
     if archived_only:
         where.append("s.archived = 1")
     elif not include_archived:
@@ -1167,7 +1194,8 @@ class SessionSessionsMixin:
 
     def list_sessions_rich(
         self, source: str = None, sources: List[str] = None, exclude_sources: List[str] = None,
-        cwd_prefix: str = None, limit: int = 20, offset: int = 0, include_children: bool = False,
+        cwd_prefix: str = None, workspace_root: str = None, exclude_roots: List[str] = None,
+        limit: int = 20, offset: int = 0, include_children: bool = False,
         min_message_count: int = 0, project_compression_tips: bool = True,
         order_by_last_active: bool = False, include_archived: bool = False, archived_only: bool = False,
         id_query: str = None, search_query: str = None, compact_rows: bool = False,
@@ -1179,7 +1207,8 @@ class SessionSessionsMixin:
         self.flush_token_counts()  # rows carry token/cost totals
         where_clauses, params = _session_filter_where(
             exclude_children=not include_children, source=source, sources=sources, session_key=session_key,
-            exclude_sources=exclude_sources, cwd_prefix=cwd_prefix, min_message_count=min_message_count,
+            exclude_sources=exclude_sources, cwd_prefix=cwd_prefix, workspace_root=workspace_root,
+            exclude_roots=exclude_roots, min_message_count=min_message_count,
             archived_only=archived_only, include_archived=include_archived,
         )
         if not include_hidden:
@@ -1365,13 +1394,15 @@ class SessionSessionsMixin:
 
     def session_count(
         self, source: str = None, sources: List[str] = None, cwd_prefix: str = None,
+        workspace_root: str = None, exclude_roots: List[str] = None,
         min_message_count: int = 0, include_archived: bool = False, archived_only: bool = False,
         exclude_children: bool = False, exclude_sources: List[str] = None,
     ) -> int:
         """Count sessions with list_sessions_rich's filters so a paired "load more" total matches."""
         where_clauses, params = _session_filter_where(
             exclude_children=exclude_children, source=source, sources=sources,
-            exclude_sources=exclude_sources, cwd_prefix=cwd_prefix, min_message_count=min_message_count,
+            exclude_sources=exclude_sources, cwd_prefix=cwd_prefix, workspace_root=workspace_root,
+            exclude_roots=exclude_roots, min_message_count=min_message_count,
             archived_only=archived_only, include_archived=include_archived,
         )
         return self._read_one(f"SELECT COUNT(*) FROM sessions s{_where_sql(where_clauses, ' ')}", params)[0]

@@ -694,7 +694,7 @@ export default function SkillsPage() {
               below; the agent gathers the sources and writes the skill in chat.
             </DialogDescription>
           </DialogHeader>
-          <div className="grid gap-3 py-2">
+          <div className="grid gap-3 px-5 py-4">
             <div className="grid gap-1.5">
               <label className="text-xs font-medium text-muted-foreground">
                 Local file or directory
@@ -728,7 +728,7 @@ export default function SkillsPage() {
               />
             </div>
           </div>
-          <div className="flex justify-end gap-2 pt-1">
+          <div className="flex justify-end gap-2 border-t border-border px-5 py-3">
             <Button ghost onClick={() => setLearnOpen(false)}>
               Cancel
             </Button>

@@ -1,0 +1,120 @@
+{
+  "name": "indra-vscode",
+  "displayName": "Indra · Origo Labs",
+  "description": "AI coding companion powered by your local Indra desktop agent: live diagnostics, project work mode, approvals, and side-by-side diffs.",
+  "version": "0.1.0",
+  "publisher": "origo-labs",
+  "license": "SEE LICENSE IN LICENSE",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "AI",
+    "Chat",
+    "Programming Languages"
+  ],
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "main": "./out/extension.js",
+  "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "indra",
+          "title": "Indra",
+          "icon": "media/indra-icon.svg"
+        }
+      ]
+    },
+    "views": {
+      "indra": [
+        {
+          "type": "webview",
+          "id": "indra.chatView",
+          "name": "Indra Chat"
+        }
+      ]
+    },
+    "commands": [
+      {
+        "command": "indra.openChat",
+        "title": "Indra: Open Chat"
+      },
+      {
+        "command": "indra.fixError",
+        "title": "Indra: Fix Error / Selection"
+      },
+      {
+        "command": "indra.explainSelection",
+        "title": "Indra: Explain Selection"
+      },
+      {
+        "command": "indra.generateTests",
+        "title": "Indra: Generate Tests"
+      },
+      {
+        "command": "indra.reconnect",
+        "title": "Indra: Reconnect to Gateway",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "indra.newChat",
+        "title": "Indra: New Chat",
+        "icon": "$(add)"
+      },
+      {
+        "command": "indra.addWorkspaceProject",
+        "title": "Indra: Add Open Folder as Project"
+      }
+    ],
+    "menus": {
+      "editor/context": [
+        {
+          "command": "indra.fixError",
+          "group": "1_modification@100"
+        },
+        {
+          "command": "indra.explainSelection",
+          "group": "1_modification@101"
+        },
+        {
+          "command": "indra.generateTests",
+          "group": "1_modification@102"
+        }
+      ],
+      "view/title": [
+        {
+          "command": "indra.newChat",
+          "when": "view == indra.chatView",
+          "group": "navigation@1"
+        },
+        {
+          "command": "indra.reconnect",
+          "when": "view == indra.chatView",
+          "group": "navigation@2"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "Indra",
+      "properties": {
+        "indra.serverUrl": {
+          "type": "string",
+          "default": "",
+          "description": "Optional loopback URL for Indra (for example http://127.0.0.1:4700). Leave empty for automatic discovery."
+        },
+        "indra.sessionToken": {
+          "type": "string",
+          "default": "",
+          "description": "Optional Indra dashboard session token when overriding serverUrl."
+        },
+        "indra.includeContextByDefault": {
+          "type": "boolean",
+          "default": true,
+          "description": "Automatically attach active file, selection, and diagnostics to coding prompts."
+        }
+      }
+    }
+  }
+}

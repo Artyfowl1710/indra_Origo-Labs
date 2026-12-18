@@ -405,11 +405,32 @@ function applyTheme(theme: DashboardTheme) {
   for(const [key,value] of Object.entries(vars)) {
     if(key.startsWith("--color-"))root.style.setProperty(key.replace("--color-","--"),value);
   }
-  const fallback={background:theme.palette.background.hex,foreground,card:colors.card??theme.palette.background.hex,
-    "card-foreground":foreground,primary:colors.primary??theme.palette.midground.hex,
+  const cardBg = colors.card ?? theme.palette.background.hex;
+  const mutedBg = colors.muted ?? `color-mix(in srgb, ${foreground} 9%, ${cardBg})`;
+  const primaryCol = colors.primary ?? theme.palette.midground.hex;
+  const fallback={
+    background:theme.palette.background.hex,
+    foreground,
+    card:cardBg,
+    "card-foreground":foreground,
+    popover:colors.popover ?? cardBg,
+    "popover-foreground":colors.popoverForeground ?? foreground,
+    primary:primaryCol,
     "primary-foreground":colors.primaryForeground??theme.palette.background.hex,
-    muted: colors.muted ?? `color-mix(in srgb, ${foreground} 9%, ${colors.card ?? theme.palette.background.hex})`,
-    "muted-foreground":colors.mutedForeground??foreground,border:roles["--indra-border"]};
+    secondary:colors.secondary ?? mutedBg,
+    "secondary-foreground":colors.secondaryForeground ?? foreground,
+    muted:mutedBg,
+    "muted-foreground":colors.mutedForeground ?? `color-mix(in srgb, ${foreground} 68%, ${cardBg})`,
+    accent:colors.accent ?? `color-mix(in srgb, ${primaryCol} 16%, ${cardBg})`,
+    "accent-foreground":colors.accentForeground ?? foreground,
+    destructive:colors.destructive ?? "#ef4444",
+    "destructive-foreground":colors.destructiveForeground ?? "#ffffff",
+    success:colors.success ?? "#22c55e",
+    warning:colors.warning ?? "#eab308",
+    border:roles["--indra-border"],
+    input:colors.input ?? theme.palette.background.hex,
+    ring:colors.ring ?? primaryCol,
+  };
   for(const [name,value] of Object.entries(fallback)){
     root.style.setProperty(`--${name}`,value);root.style.setProperty(`--color-${name}`,value);
   }

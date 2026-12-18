@@ -172,7 +172,7 @@ export default function SandboxPage() {
                       padding: "4px 10px",
                       borderRadius: "999px",
                       background: "#4D8063",
-                      color: "var(--indra-white)",
+                      color: "#FFFFFF",
                       letterSpacing: "0.06em",
                       textTransform: "uppercase",
                     }}
@@ -246,7 +246,7 @@ export default function SandboxPage() {
                       padding: "4px 10px",
                       borderRadius: "999px",
                       background: "#4D8063",
-                      color: "var(--indra-white)",
+                      color: "#FFFFFF",
                       letterSpacing: "0.06em",
                       textTransform: "uppercase",
                     }}

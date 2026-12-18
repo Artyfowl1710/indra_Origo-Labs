@@ -1,0 +1,9 @@
+name: vscode_bridge
+version: 1.0.0
+description: Two-way VS Code bridge exposing live editor context, diagnostics, file navigation, and side-by-side diff proposals.
+author: Origo Labs
+kind: backend
+provides_tools:
+  - vscode_get_context
+  - vscode_open_file
+  - vscode_propose_diff

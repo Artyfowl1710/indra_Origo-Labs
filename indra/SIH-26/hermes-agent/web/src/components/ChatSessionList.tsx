@@ -35,6 +35,12 @@ interface ChatSessionListProps {
   activeSessionId: string | null;
   /** Management profile from the dashboard switcher — scopes the listing. */
   profile?: string;
+  /** Optional project root to segregate project chats from Personal library. */
+  workspaceRoot?: string;
+  /** When true, exclude chats inside any granted project folder. */
+  libraryOnly?: boolean;
+  /** Defer fetching while the selected project root is still loading. */
+  waitForWorkspace?: boolean;
   className?: string;
   /** Optional callback fired after a row is picked (e.g. close mobile sheet). */
   onPicked?: () => void;
@@ -50,14 +56,25 @@ interface ChatSessionListProps {
 function rowLabel(session: SessionInfo, untitled: string): string {
   const title = session.title?.trim();
   if (title && title !== "Untitled") return title;
-  const preview = session.preview?.trim();
-  if (preview) return preview;
+  const rawPreview = session.preview?.trim();
+  if (rawPreview) {
+    const cleaned = rawPreview
+      .replace(/\n*\s*\[VS Code Editor Context\][\s\S]*$/, "")
+      .replace(/\n*\s*Additional user-selected context:[\s\S]*$/, "")
+      .replace(/\n*\s*Current Knowledge collection for follow-up retrieval:[\s\S]*$/, "")
+      .replace(/\n*\s*<document_evidence>[\s\S]*$/, "")
+      .trim();
+    return cleaned || rawPreview;
+  }
   return untitled;
 }
 
 export function ChatSessionList({
   activeSessionId,
   profile,
+  workspaceRoot,
+  libraryOnly,
+  waitForWorkspace,
   className,
   onPicked,
 }: ChatSessionListProps) {
@@ -80,11 +97,21 @@ export function ChatSessionList({
   const reqRef = useRef(0);
 
   const load = useCallback(() => {
+    if (waitForWorkspace) {
+      setSessions([]);
+      setLoading(false);
+      return;
+    }
     const myReq = ++reqRef.current;
     setLoading(true);
     setError(null);
     api
-      .getSessions(SESSION_LIMIT, 0, scopeKey, "recent")
+      .getSessions(SESSION_LIMIT, 0, {
+        profile: scopeKey,
+        order: "recent",
+        workspaceRoot,
+        libraryOnly: Boolean(libraryOnly && !workspaceRoot),
+      })
       .then((res) => {
         if (reqRef.current !== myReq) return;
         setSessions(res.sessions);
@@ -96,7 +123,7 @@ export function ChatSessionList({
       .finally(() => {
         if (reqRef.current === myReq) setLoading(false);
       });
-  }, [scopeKey]);
+  }, [libraryOnly, scopeKey, waitForWorkspace, workspaceRoot]);
 
   useEffect(() => {
     // Dashboard data surfaces fetch from an effect on mount + scope change;
@@ -111,7 +138,13 @@ export function ChatSessionList({
 
   useEffect(()=>{
     window.addEventListener("indra:conversation-recorded",reload);
-    return()=>window.removeEventListener("indra:conversation-recorded",reload);
+    window.addEventListener("indra:sessions-changed",reload);
+    window.addEventListener("indra:projects-changed",reload);
+    return()=>{
+      window.removeEventListener("indra:conversation-recorded",reload);
+      window.removeEventListener("indra:sessions-changed",reload);
+      window.removeEventListener("indra:projects-changed",reload);
+    };
   },[reload]);
   useEffect(()=>{
     const renamed=(event:Event)=>{if((event as CustomEvent<{profile?:string}>).detail?.profile===scopeKey)reload();};
@@ -210,12 +243,12 @@ export function ChatSessionList({
   return (
     <aside
       className={cn(
-        "flex h-full w-full min-w-0 shrink-0 flex-col overflow-hidden",
+        "flex h-full min-h-0 w-full min-w-0 flex-1 flex-col overflow-hidden",
         className,
       )}
     >
-      <div className="flex items-center justify-between gap-2 px-2 pb-2">
-        <span className="text-display text-xs tracking-wider text-text-tertiary">
+      <div className="flex items-center justify-between gap-2 px-2 pb-1.5">
+        <span className="text-[10.5px] font-semibold uppercase tracking-[0.08em] text-text-tertiary">
           {t.sessions.title}
         </span>
         <Button
@@ -224,13 +257,13 @@ export function ChatSessionList({
           onClick={reload}
           aria-label={t.common.refresh}
           title={t.common.refresh}
-          className="text-text-secondary hover:text-foreground"
+          className="h-6 w-6 text-text-secondary hover:text-foreground"
         >
-          <RefreshCw className={cn(loading && "animate-spin")} />
+          <RefreshCw className={cn("h-3.5 w-3.5", loading && "animate-spin")} />
         </Button>
       </div>
 
-      <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-1 pb-1">
+      <div className="indra-sidebar-scroll min-h-0 flex-1 overflow-y-auto overflow-x-hidden pr-0.5 pb-1">
         {content}
       </div>
     </aside>

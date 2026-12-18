@@ -585,7 +585,7 @@ export default function PeersPage() {
                           type="button"
                           disabled={busy}
                           onClick={() => void inspectPeerAsset(asset.doc_id, "run_entrypoint", ep.name)}
-                          className="inline-flex items-center gap-1 rounded bg-emerald-600 px-2.5 py-1 font-semibold text-white"
+                          className="inline-flex items-center gap-1 rounded bg-primary px-2.5 py-1 font-semibold text-primary-foreground"
                         >
                           <Play size={11} /> Run {ep.name}()
                         </button>

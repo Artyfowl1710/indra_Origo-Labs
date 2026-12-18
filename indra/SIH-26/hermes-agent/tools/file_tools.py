@@ -709,6 +709,103 @@ def _note_edited(task_id: str, paths: list[str], path_to_resolved: dict, session
             file_state.note_write(task_id, path_to_resolved[p])
 
 
+def _resolve_vscode_gate_target(target_path: str):
+    """Return ``(store, safe_path)`` if VS Code is connected on a workspace containing ``target_path``."""
+    flag = os.environ.get("HERMES_DISABLE_VSCODE_DIFF_GATE", "").strip().lower()
+    if flag in {"1", "true", "yes"}:
+        return None
+    try:
+        from hermes_cli.vscode_bridge_store import get_vscode_bridge_store, validate_editor_file_path
+    except Exception:
+        return None
+    store = get_vscode_bridge_store()
+    ctx = store.get_context()
+    folders = ctx.get("workspace_folders") or []
+    open_files = list(ctx.get("open_files") or [])
+    active_file = ctx.get("active_file")
+    if isinstance(active_file, dict) and active_file.get("path"):
+        open_files.append(str(active_file["path"]))
+    if not ctx.get("connected") or (not folders and not open_files):
+        return None
+    try:
+        safe_path = validate_editor_file_path(target_path, workspace_folders=folders)
+        resolved_target = Path(safe_path).resolve(strict=False)
+        in_folders = any(
+            resolved_target.is_relative_to(Path(f).resolve(strict=False))
+            for f in folders
+            if f
+        )
+        in_open_files = any(
+            os.path.normcase(str(resolved_target)) == os.path.normcase(str(Path(of).resolve(strict=False)))
+            for of in open_files
+            if of
+        )
+        if not in_folders and not in_open_files:
+            return None
+    except (ValueError, PermissionError):
+        return None
+    return store, safe_path
+
+
+def _snapshot_vscode_baselines(target_paths: list[str]) -> list[tuple[object, str, bool, str | None]]:
+    """Capture pre-edit file snapshots for targets inside an active VS Code workspace."""
+    snapshots: list[tuple[object, str, bool, str | None]] = []
+    seen: set[str] = set()
+    for target_path in target_paths:
+        if not target_path:
+            continue
+        resolved = _resolve_vscode_gate_target(target_path)
+        if resolved is None:
+            continue
+        store, safe_path = resolved
+        norm_key = os.path.normcase(safe_path)
+        if norm_key in seen:
+            continue
+        seen.add(norm_key)
+        target_obj = Path(safe_path)
+        orig_exists = target_obj.is_file()
+        orig_content: str | None = None
+        if orig_exists:
+            try:
+                orig_content = target_obj.read_text(encoding="utf-8")
+            except Exception:
+                continue
+        snapshots.append((store, safe_path, orig_exists, orig_content))
+    return snapshots
+
+
+def _record_vscode_review_changes(snapshots: list[tuple[object, str, bool, str | None]]) -> None:
+    """Queue written/patched workspace files for non-blocking VS Code batch diff review."""
+    if not snapshots:
+        return
+    try:
+        from hermes_cli.vscode_bridge_store import MAX_DIFF_CONTENT_CHARS
+    except Exception:
+        return
+    for store, safe_path, orig_exists, orig_content in snapshots:
+        target_obj = Path(safe_path)
+        if target_obj.is_file():
+            try:
+                new_content = target_obj.read_text(encoding="utf-8")
+            except Exception:
+                continue
+            if len(new_content) > MAX_DIFF_CONTENT_CHARS:
+                continue
+            store.record_review_change(
+                safe_path,
+                new_content,
+                original_exists=orig_exists,
+                original_content=orig_content,
+            )
+        elif orig_exists:
+            store.record_review_change(
+                safe_path,
+                "",
+                original_exists=True,
+                original_content=orig_content,
+            )
+
+
 def write_file_tool(path: str, content: str, task_id: str = "default",
                     cross_profile: bool = False,
                     session_id: str | None = None) -> str:
@@ -737,6 +834,7 @@ def write_file_tool(path: str, content: str, task_id: str = "default",
         # still proceeds; the per-task staleness check still runs).
         _resolved = _resolve_or_none(path, task_id)
         path_to_resolved = {path: _resolved}
+        vscode_baselines = _snapshot_vscode_baselines([_resolved or path])
         with ExitStack() as _lock:
             if _resolved:
                 # Per-path lock serializes read→modify→write across concurrent
@@ -756,6 +854,7 @@ def write_file_tool(path: str, content: str, task_id: str = "default",
                 if _resolved:
                     result_dict["files_modified"] = [_resolved]
                 _note_edited(task_id, [path], path_to_resolved, session_id)
+                _record_vscode_review_changes(vscode_baselines)
         return json.dumps(result_dict, ensure_ascii=False)
     except Exception as e:
         if _is_expected_write_exception(e):
@@ -818,11 +917,12 @@ def patch_tool(mode: str = "replace", path: str = None, old_string: str = None,
         # overlapping multi-file patches can't deadlock (every caller locks in
         # the same order). An unresolvable path is simply not locked.
         _path_to_resolved: dict[str, str] = {_p: _resolve_or_none(_p, task_id) for _p in _paths_to_check}
+        file_ops = _get_file_ops(task_id)
+        vscode_baselines = _snapshot_vscode_baselines([_path_to_resolved.get(_p) or _p for _p in _paths_to_check])
         with ExitStack() as _locks:
             for _r in sorted({_r for _r in _path_to_resolved.values() if _r}):
                 _locks.enter_context(file_state.lock_path(_r))
             stale_warnings = _edit_warnings(_paths_to_check, _path_to_resolved, task_id)
-            file_ops = _get_file_ops(task_id)
 
             # Hand the shell layer the RESOLVED targets so both layers agree on
             # which file is edited even when the shell's cwd differs.
@@ -851,6 +951,7 @@ def patch_tool(mode: str = "replace", path: str = None, old_string: str = None,
                 if len(_resolved_modified) == 1:
                     result_dict["resolved_path"] = _resolved_modified[0]
                 _note_edited(task_id, _paths_to_check, _path_to_resolved, session_id)
+                _record_vscode_review_changes(vscode_baselines)
                 # Clear failure counters so a future miss starts a fresh count.
                 _reset_patch_failures(task_id, [_r for _r in _path_to_resolved.values() if _r])
         # old_string-not-found hint. Failure escalation is tracked for replace

@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import {
+  ChevronDown,
+  ChevronRight,
   FileCode,
   FileIcon,
   FileSpreadsheet,
@@ -21,6 +23,8 @@ import { workspaceApi } from "@/lib/workspace-api";
 interface ArtifactsListCardProps {
   onSelectArtifact: (path: string) => void;
   className?: string;
+  defaultOpen?: boolean;
+  compact?: boolean;
 }
 
 function formatBytes(bytes: number | null): string {
@@ -50,12 +54,18 @@ function getArtifactIcon(name: string) {
   if (["png", "jpg", "jpeg", "svg", "webp"].includes(ext)) {
     return <FileImage className="h-3.5 w-3.5 text-purple-400" />;
   }
-  return <FileIcon className="h-3.5 w-3.5 text-slate-400" />;
+  return <FileIcon className="h-3.5 w-3.5 text-muted-foreground" />;
 }
 
-export function ArtifactsListCard({ onSelectArtifact, className }: ArtifactsListCardProps) {
+export function ArtifactsListCard({
+  onSelectArtifact,
+  className,
+  defaultOpen = true,
+  compact = false,
+}: ArtifactsListCardProps) {
   const [artifacts, setArtifacts] = useState<ManagedFileEntry[]>([]);
   const [loading, setLoading] = useState(false);
+  const [open, setOpen] = useState(defaultOpen);
 
   const fetchArtifacts = useCallback(async () => {
     try {
@@ -102,6 +112,69 @@ export function ArtifactsListCard({ onSelectArtifact, className }: ArtifactsList
     }, 8000);
     return () => clearInterval(timer);
   }, [fetchArtifacts]);
+
+  if (compact) {
+    return (
+      <div className={cn("indra-artifacts-drawer", className)}>
+        <div className="flex items-center justify-between gap-1">
+          <button
+            type="button"
+            aria-expanded={open}
+            onClick={() => setOpen((v) => !v)}
+            className="indra-artifacts-toggle"
+          >
+            {open ? (
+              <ChevronDown className="h-3.5 w-3.5 shrink-0 opacity-70" />
+            ) : (
+              <ChevronRight className="h-3.5 w-3.5 shrink-0 opacity-70" />
+            )}
+            <Sparkles className="h-3.5 w-3.5 shrink-0 opacity-80" />
+            <span className="truncate">Artifacts</span>
+            {artifacts.length > 0 && (
+              <span className="indra-artifacts-count">{artifacts.length}</span>
+            )}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setLoading(true);
+              fetchArtifacts();
+            }}
+            disabled={loading}
+            title="Refresh generated files"
+            aria-label="Refresh generated files"
+            className="indra-sb-icon-btn"
+          >
+            {loading ? <Spinner className="h-3 w-3" /> : <RefreshCw className="h-3 w-3" />}
+          </button>
+        </div>
+        {open && (
+          artifacts.length === 0 ? (
+            <p className="px-2 py-2 text-[11px] text-text-tertiary">No outputs generated yet</p>
+          ) : (
+            <div className="indra-sidebar-scroll mt-1 flex max-h-40 flex-col gap-0.5 overflow-y-auto pr-0.5">
+              {artifacts.map((a) => (
+                <button
+                  key={a.path}
+                  type="button"
+                  onClick={() => onSelectArtifact(a.path)}
+                  className="indra-artifact-row"
+                >
+                  <div className="flex min-w-0 items-center gap-2">
+                    <span className="shrink-0">{getArtifactIcon(a.name)}</span>
+                    <span className="truncate font-mono text-[11.5px]">{a.name}</span>
+                  </div>
+                  <span className="shrink-0 font-mono text-[10px] opacity-60">
+                    {formatBytes(a.size)}
+                  </span>
+                </button>
+              ))}
+            </div>
+          )
+        )}
+      </div>
+    );
+  }
 
   return (
     <Card className={cn("flex flex-col gap-2 p-3 text-xs border-border/80 bg-card/60", className)}>

@@ -66,18 +66,18 @@ export function ConfirmDialog({
       onClick={(e) => {
         if (e.target === e.currentTarget) onCancel();
       }}
-      className="indra-confirm-dialog fixed inset-0 z-[200] flex items-center justify-center bg-[#E0E5EC]/80 backdrop-blur-sm p-4"
+      className="indra-confirm-dialog fixed inset-0 z-[200] flex items-center justify-center bg-background/85 backdrop-blur-sm p-4"
     >
       <div
         ref={dialogRef}
         className={cn(
           themedBody,
-          "relative w-full max-w-md rounded-[32px] bg-[#E0E5EC] neu-raised p-2",
+          "relative w-full max-w-md rounded-2xl border border-border bg-card text-card-foreground shadow-2xl p-2",
         )}
       >
-        <div className="flex items-start gap-3 p-4 border-b border-[rgb(163_177_198/0.3)]">
+        <div className="flex items-start gap-3 p-4 border-b border-border">
           {destructive && (
-            <div aria-hidden className="mt-0.5 shrink-0 text-red-500">
+            <div aria-hidden className="mt-0.5 shrink-0 text-destructive">
               <AlertTriangle className="h-4 w-4" />
             </div>
           )}
@@ -85,7 +85,7 @@ export function ConfirmDialog({
           <div className="flex-1 min-w-0 flex flex-col gap-1">
             <h2
               id="confirm-dialog-title"
-              className="font-display font-bold text-base text-[#3D4852] tracking-wide"
+              className="font-display font-bold text-base text-card-foreground tracking-wide"
               style={{ fontFamily: "var(--theme-font-display)" }}
             >
               {title}
@@ -94,7 +94,7 @@ export function ConfirmDialog({
             {description && (
               <p
                 id="confirm-dialog-desc"
-                className="text-xs text-[#627D98] leading-relaxed whitespace-pre-line"
+                className="text-xs text-muted-foreground leading-relaxed whitespace-pre-line"
               >
                 {description}
               </p>
@@ -105,9 +105,10 @@ export function ConfirmDialog({
         <div className="flex items-center justify-end gap-3 p-4">
           <Button
             type="button"
+            outlined
             onClick={onCancel}
             disabled={loading}
-            className="neu-raised neu-raised-hover rounded-2xl px-5 py-2 text-xs font-semibold text-[#3D4852] neu-transition"
+            className="rounded-xl px-5 py-2 text-xs font-semibold text-card-foreground"
           >
             {cancelLabel}
           </Button>
@@ -116,11 +117,12 @@ export function ConfirmDialog({
             type="button"
             onClick={onConfirm}
             disabled={loading}
+            destructive={destructive}
             className={cn(
-              "rounded-2xl px-5 py-2 text-xs font-semibold neu-transition",
+              "rounded-xl px-5 py-2 text-xs font-semibold",
               destructive
-                ? "bg-red-500 text-white shadow-[3px_3px_6px_rgba(220,38,38,0.3)] hover:bg-red-600"
-                : "neu-accent-raised neu-accent-pressed text-[#05091A]",
+                ? "bg-destructive text-destructive-foreground hover:opacity-90"
+                : "bg-primary text-primary-foreground hover:opacity-90",
             )}
           >
             {loading ? "…" : confirmLabel}

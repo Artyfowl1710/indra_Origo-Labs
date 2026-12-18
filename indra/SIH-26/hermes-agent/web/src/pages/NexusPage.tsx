@@ -366,7 +366,7 @@ export default function NexusPage() {
               <div className="rounded-xl border border-border bg-muted/40 p-4 text-foreground">
                 <div className="flex items-center justify-between gap-2">
                   <strong className="text-sm font-semibold">Terminal-Bench CLI Suite ({tb.model})</strong>
-                  <span className="rounded-md bg-emerald-500/15 px-2 py-0.5 text-xs font-bold text-emerald-700 dark:text-emerald-300">
+                  <span className="rounded-md bg-emerald-500/15 px-2 py-0.5 text-xs font-bold text-card-foreground ">
                     {tb.indra_harness?.tasks_passed ?? 0}/{tb.indra_harness?.tasks_total ?? 8} ({tb.indra_harness?.resolve_rate_pct ?? 100}%)
                   </span>
                 </div>
@@ -386,7 +386,7 @@ export default function NexusPage() {
               <div className="rounded-xl border border-border bg-muted/40 p-4 text-foreground">
                 <div className="flex items-center justify-between gap-2">
                   <strong className="text-sm font-semibold">Harness Trap Suite ({fw.provider} / {fw.model})</strong>
-                  <span className="rounded-md bg-emerald-500/15 px-2 py-0.5 text-xs font-bold text-emerald-700 dark:text-emerald-300">
+                  <span className="rounded-md bg-emerald-500/15 px-2 py-0.5 text-xs font-bold text-card-foreground ">
                     100.0% vs 10.0%
                   </span>
                 </div>
@@ -546,7 +546,7 @@ export default function NexusPage() {
                         type="button"
                         disabled={busy}
                         onClick={() => void runSchedule(s.id, false)}
-                        className="inline-flex items-center gap-1 rounded-md bg-emerald-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-emerald-500"
+                        className="inline-flex items-center gap-1 rounded-md bg-primary px-2.5 py-1 text-xs font-semibold text-primary-foreground hover:underline"
                       >
                         <Play size={12} /> Run Now
                       </button>
@@ -648,7 +648,7 @@ export default function NexusPage() {
                       type="button"
                       disabled={busy}
                       onClick={() => void decideApproval(a.id, "approve")}
-                      className="rounded-md bg-emerald-600 px-3 py-1 text-xs font-semibold text-white"
+                      className="rounded-md bg-primary px-3 py-1 text-xs font-semibold text-primary-foreground"
                     >
                       1-Tap Approve
                     </button>

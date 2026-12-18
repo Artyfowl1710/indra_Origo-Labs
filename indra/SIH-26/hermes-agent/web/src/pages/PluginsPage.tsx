@@ -297,12 +297,22 @@ export default function PluginsPage() {
   const [memorySetupResults, setMemorySetupResults] = useState<MemoryProviderSetupResult[] | null>(null);
   const [contextBusy, setContextBusy] = useState(false);
   const [rowBusy, setRowBusy] = useState<string | null>(null);
+  const [vscodeStatus, setVscodeStatus] = useState<Awaited<ReturnType<typeof api.getVscodeStatus>> | null>(null);
+  const [vscodeInstallBusy, setVscodeInstallBusy] = useState(false);
 
   const { toast, showToast } = useToast();
   const { t } = useI18n();
   const { setAfterTitle } = usePageHeader();
 
+  const loadVscodeStatus = useCallback(() => {
+    return api
+      .getVscodeStatus()
+      .then((status) => setVscodeStatus(status))
+      .catch(() => {});
+  }, []);
+
   const loadHub = useCallback((memorySelection?: string) => {
+    void loadVscodeStatus();
     return api
       .getPluginsHub()
       .then((h) => {
@@ -314,7 +324,7 @@ export default function PluginsPage() {
         setContextSel(p.context_engine || "compressor");
       })
       .catch(() => showToast(t.common.loading, "error"));
-  }, [showToast, t.common.loading]);
+  }, [loadVscodeStatus, showToast, t.common.loading]);
 
   useEffect(() => {
     void loadHub().finally(() => setLoading(false));
@@ -521,6 +531,78 @@ export default function PluginsPage() {
       <PluginSlot name="plugins:top" />
 
       <div className={cn("flex w-full flex-col gap-8")}>
+
+        <Card>
+          <CardHeader>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-col gap-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <CardTitle>VS Code Companion</CardTitle>
+                  {vscodeStatus?.connected ? (
+                    <Badge tone="success">connected</Badge>
+                  ) : vscodeStatus?.installed ? (
+                    <Badge tone="outline">installed{vscodeStatus.installed_version ? ` v${vscodeStatus.installed_version}` : ""}</Badge>
+                  ) : (
+                    <Badge tone="secondary">not installed</Badge>
+                  )}
+                </div>
+                <p className="text-xs tracking-[0.06em] text-text-tertiary">
+                  Connect VS Code to Indra for live editor context, compiler diagnostics, quick fixes, and side-by-side diff previews.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  ghost
+                  size="sm"
+                  disabled={vscodeInstallBusy}
+                  onClick={() => void loadVscodeStatus()}
+                >
+                  <RefreshCw className="h-3.5 w-3.5" />
+                  Refresh
+                </Button>
+                <Button
+                  size="sm"
+                  className="uppercase"
+                  disabled={vscodeInstallBusy || !vscodeStatus?.cli_available || !vscodeStatus?.vsix_available}
+                  onClick={() => {
+                    setVscodeInstallBusy(true);
+                    void api
+                      .installVscodeExtension()
+                      .then((res) => {
+                        showToast(`Installed ${res.extension_id} in VS Code`, "success");
+                        return loadVscodeStatus();
+                      })
+                      .catch((err) => {
+                        showToast(err instanceof Error ? err.message : "VS Code extension install failed", "error");
+                      })
+                      .finally(() => setVscodeInstallBusy(false));
+                  }}
+                  prefix={vscodeInstallBusy ? <Spinner /> : undefined}
+                >
+                  {vscodeStatus?.installed ? "Reinstall VS Code Extension" : "Install VS Code Extension"}
+                </Button>
+              </div>
+            </div>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-3 text-xs">
+            {vscodeStatus?.connected ? (
+              <p className="text-muted-foreground">
+                Live link active ({vscodeStatus.client_count} window{vscodeStatus.client_count === 1 ? "" : "s"} connected
+                {vscodeStatus.active_file ? ` · ${vscodeStatus.active_file.path}:${vscodeStatus.active_file.line}` : ""}
+                {vscodeStatus.diagnostics_count ? ` · ${vscodeStatus.diagnostics_count} diagnostics` : ""}).
+              </p>
+            ) : (
+              <p className="text-muted-foreground">
+                {vscodeStatus?.cli_available
+                  ? "Install the extension once, then open VS Code. It automatically connects to your local Indra session on 127.0.0.1."
+                  : "VS Code CLI (`code`) was not detected on PATH. Install VS Code with the `code` command enabled, or install the VSIX manually."}
+              </p>
+            )}
+            {vscodeStatus?.install_command && (
+              <CommandBlock label="Manual CLI install command" code={vscodeStatus.install_command} />
+            )}
+          </CardContent>
+        </Card>
 
         {providers && (
           <Card>

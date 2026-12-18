@@ -311,7 +311,11 @@ def check_browser_requirements() -> bool:
     try:
         browser_cmd = _find_agent_browser(validate=False)
     except FileNotFoundError:
-        return False
+        try:
+            from tools.playwright_browser_driver import playwright_driver_available
+            return playwright_driver_available() and _chromium_installed()
+        except Exception:
+            return False
     # Termux: the bare npx fallback is too fragile to advertise as a satisfied local dependency.
     if _requires_real_termux_browser_install(browser_cmd):
         return False

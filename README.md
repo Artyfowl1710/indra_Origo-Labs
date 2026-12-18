@@ -251,6 +251,31 @@ Every figure below comes directly from local `state.db` queries, timed probes, a
 
 ---
 
+## Desktop Chat, Review Mode & VS Code Companion
+
+Key updates in the current branch (`fix/dashboard-mastheads-and-chat-layout`):
+
+- **Two-Way VS Code Bridge ([`integrations/vscode-indra/`](integrations/vscode-indra/README.md)):** Loopback-only REST/WebSocket bridge (`/api/vscode/*`, runtime discovery via `vscode-runtime.json`) with generic Windows CLI detection, automatic project-session segregation (`workspace_root` / `library_only`), live editor context injection (stripped from displayed user bubbles), and instant Gateway event fanout across desktop and VS Code.
+- **Non-Blocking Review vs Auto-Accept:**
+  - **Review mode (default):** File edits (`write_file`, `patch`, `vscode_propose_diff`) never block the agent. Changes appear in a single compact collapsible **`N files changed`** tray above the composer (click to expand files, click a file for inline `+`/`-` diff, or open side-by-side in VS Code) with per-file `Accept` / `Revert` and bulk `Accept All` / `Revert All`.
+  - **Auto mode:** Edits apply immediately without queueing or showing review panels.
+  - Toggle synced between Indra Desktop and VS Code via `POST /api/vscode/review-policy`.
+- **Unified Composer & Sidebar:**
+  - Single rounded composer shell with delayed hover tooltips, `Direct in folder` / `Isolated Git worktree` mode, `Allow` preset, session-scoped **`Think · Off / Low / Med / High`** (`config.get` / `config.set` `reasoning`), conditional **`VSC · Review / Auto`** toggle, and combined Voice dictation + Live Voice Mode pill.
+  - Rearranged chat sidebar with a **searchable project switcher dropdown** (scales to many projects without pushing down chats), compact **Project goal** bar, full-height scrollable **Sessions**, and a collapsible **Artifacts** drawer.
+- **Persistent Worked Timer & Thinking History:** Turn durations are persisted in SQLite `display_metadata.duration_s` (`Worked Xmin Ysec` with live elapsed counter and timestamp fallback for legacy chats). Resumed chats reconstruct full intermediate `reasoning` / `reasoning_content` / `reasoning_details` and tool steps inside `"How INDRA worked"`.
+- **UI/UX & Theme Fixes:** Fixed `<select>` / `<option>` contrast and `color-scheme` across all light and dark themes, unified modal/button/badge colors across Settings/Skills/Plugins/Nexus/Peers/Models/Permissions/Env/Sandbox, and removed the ambient city background graphic.
+- **Browser Automation:** Added local Playwright browser driver support (`tools/playwright_browser_driver.py`, `tools/playwright_browser_daemon.mjs`).
+
+Verify the VS Code bridge and workspace suites:
+```powershell
+$env:PYTHONPATH = "indra\SIH-26\hermes-agent;."
+python -m unittest discover -s tests -p "test_vscode_bridge.py" -v
+python -m unittest discover -s tests -p "test_workspace_product.py" -v
+```
+
+---
+
 ## Quickstart & Reproducing the 60/60 Test Pass
 
 ### 1. Windows x64 Installer (Fastest)

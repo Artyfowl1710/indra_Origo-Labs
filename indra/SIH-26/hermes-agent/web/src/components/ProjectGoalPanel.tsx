@@ -22,13 +22,19 @@ export function ProjectGoalPanel({gateway,session,active,onControl}:{gateway:Gat
  async function save(){if(!gateway||working)return;setWorking(true);setError("");try{const result=await gateway.request<Snapshot>("goal.configure",{session_id:session,objective,max_turns:turns,contract:{verification,boundaries,constraints,stop_when:stop},gates:gates.map(({command,timeout_seconds,max_retries})=>({command,timeout_seconds,max_retries})),expected_created_at:revision.current});if(context.current===session){setSnapshot(result);setEditing(false);window.dispatchEvent(new Event("indra:conversation-recorded"));}}catch(e){setError(String(e));}finally{setWorking(false);}}
  async function control(command:string){setWorking(true);setError("");try{await onControl(command,session);await refresh();}catch(e){setError(String(e));}finally{setWorking(false);}}
  const goal=snapshot?.state;
- return <section className="indra-goal-panel" aria-label="Project goal">
-  <div className="indra-panel-title"><strong><Flag size={15}/> Project goal</strong><button type="button" aria-label="Refresh goal" disabled={!gateway||working} onClick={()=>void refresh().catch(e=>setError(String(e)))}><RefreshCw size={14}/></button></div>
-  {goal?<><p className="indra-goal-objective">{goal.goal}</p><div className="indra-goal-progress"><span>{goal.status}</span><span>{goal.turns_used}/{goal.max_turns} turns</span></div><progress aria-label="Goal turn budget" value={goal.turns_used} max={goal.max_turns}/>{(goal.last_reason||goal.paused_reason)&&<p>{goal.last_reason||goal.paused_reason}</p>}
+ return <section className={`indra-goal-panel ${goal?"is-set":"is-empty"}`} aria-label="Project goal">
+  <div className="indra-panel-title" title="Define an outcome and how to prove it. Indra continues within your limits and tool approvals.">
+   <strong><Flag size={13} aria-hidden="true"/> Project goal</strong>
+   <div className="indra-goal-head-actions">
+    {!goal&&<button type="button" className="indra-goal-set-btn" disabled={!snapshot||working||snapshot.running} onClick={edit}>Set goal</button>}
+    <button type="button" className="indra-sb-icon-btn" aria-label="Refresh goal" title="Refresh goal" disabled={!gateway||working} onClick={()=>void refresh().catch(e=>setError(String(e)))}><RefreshCw size={12}/></button>
+   </div>
+  </div>
+  {goal&&<><p className="indra-goal-objective">{goal.goal}</p><div className="indra-goal-progress"><span>{goal.status}</span><span>{goal.turns_used}/{goal.max_turns} turns</span></div><progress aria-label="Goal turn budget" value={goal.turns_used} max={goal.max_turns}/>{(goal.last_reason||goal.paused_reason)&&<p>{goal.last_reason||goal.paused_reason}</p>}
    {!!goal.gates.length&&<details className="indra-goal-evidence"><summary>Quality checks · {goal.gates.filter(g=>g.last_exit_code===0).length}/{goal.gates.length} passed</summary>{goal.gates.map((gate,i)=><article key={i}><code>{gate.command}</code><p>{gate.last_exit_code==null?"Not run":`Exit ${gate.last_exit_code} · ${gate.attempts??0} failed attempts`}</p>{!!gate.last_checked_at&&<p>Checked {new Date(gate.last_checked_at*1000).toLocaleString()}</p>}{gate.last_output_tail&&<pre>{gate.last_output_tail}</pre>}</article>)}</details>}
    <div className="indra-goal-actions">{goal.status==="active"?<button type="button" disabled={working} onClick={()=>void control("/goal pause")}><Pause size={13}/>Pause</button>:goal.status!=="done"&&<button type="button" disabled={working||snapshot?.running} onClick={()=>void control("/goal resume")}><Play size={13}/>Start goal</button>}<button type="button" disabled={working||snapshot?.running} onClick={edit}>Edit goal</button></div>
-  </>:<><p>Define an outcome and how to prove it. Indra continues within your limits and tool approvals.</p><button type="button" disabled={!snapshot||working||snapshot.running} onClick={edit}>Set project goal</button></>}
-  {error&&<p role="alert">{error}</p>}
+  </>}
+  {error&&<p className="indra-project-error" role="alert">{error}</p>}
   {editing&&createPortal(<div className="indra-goal-dialog" ref={modal} role="dialog" aria-modal="true" aria-labelledby="indra-goal-title" onKeyDown={e=>{if(e.key!=="Tab")return;const nodes=Array.from(modal.current?.querySelectorAll<HTMLElement>('button:not(:disabled),input,textarea,select')??[]);if(e.shiftKey&&document.activeElement===nodes[0]){e.preventDefault();nodes.at(-1)?.focus();}else if(!e.shiftKey&&document.activeElement===nodes.at(-1)){e.preventDefault();nodes[0]?.focus();}}}><form onSubmit={e=>{e.preventDefault();void save();}}>
    <header><div><small>INDRA · ORIGO LABS</small><h2 id="indra-goal-title">Define the outcome.</h2></div><button type="button" aria-label="Close goal editor" onClick={close}><X size={20}/></button></header>
    <p>Saving creates a paused goal. Review its checks, then choose Start goal. Existing tool approvals apply to every check.</p>
