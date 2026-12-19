@@ -88,6 +88,25 @@
   --background:        color-mix(in srgb, #FFFFFF 100%, transparent);
   --background-base:   #FFFFFF;
   --background-alpha:  1;
+  --card:              #FFFFFF;
+  --card-foreground:   #000000;
+  --popover:           #FFFFFF;
+  --popover-foreground:#000000;
+  --primary:           #FF3000;
+  --primary-foreground:#FFFFFF;
+  --secondary:         #F2F2F2;
+  --secondary-foreground:#000000;
+  --muted:             #F2F2F2;
+  --muted-foreground:  #555555;
+  --accent:            color-mix(in srgb, #FF3000 8%, #FFFFFF);
+  --accent-foreground: #000000;
+  --destructive:       #FF3000;
+  --destructive-foreground:#FFFFFF;
+  --success:           #1A7A1A;
+  --warning:           #996600;
+  --border:            #000000;
+  --input:             #FFFFFF;
+  --ring:              #FF3000;
 
   /* ── Typography — Inter, Swiss International standard ───────────── */
   --theme-font-sans:    "Inter", system-ui, -apple-system, "Segoe UI",
@@ -227,55 +246,40 @@ code  { font-size: 0.875rem; }
 /*  continue to resolve correctly.                                     */
 /* ================================================================== */
 @theme inline {
-  /* ── Swiss International shadcn-compat tokens ─────────────────────── */
-  /* These are the Tailwind v4 @theme inline mappings. They reference   */
-  /* the Swiss CSS vars set in :root above. The ThemeProvider will      */
-  /* override --color-* on :root directly (via element.style) on every  */
-  /* theme switch, so other themes keep working correctly.              */
+  /* Dynamic theme-reactive tokens: ThemeProvider updates --card, --foreground, etc. on :root. */
+  --color-foreground:             var(--foreground, var(--swiss-fg, #000000));
 
-  /* Foreground */
-  --color-foreground:             var(--swiss-fg, #000000);
+  --color-card:                   var(--card, var(--swiss-bg, #FFFFFF));
+  --color-card-foreground:        var(--card-foreground, var(--swiss-fg, #000000));
 
-  /* Card — white surface, black text, no shadow depth */
-  --color-card:                   var(--swiss-bg, #FFFFFF);
-  --color-card-foreground:        var(--swiss-fg, #000000);
+  --color-primary:                var(--primary, var(--swiss-accent, #FF3000));
+  --color-primary-foreground:     var(--primary-foreground, #FFFFFF);
 
-  /* Primary interactive — Swiss Red */
-  --color-primary:                var(--swiss-accent, #FF3000);
-  --color-primary-foreground:     #FFFFFF;
+  --color-secondary:              var(--secondary, var(--swiss-muted, #F2F2F2));
+  --color-secondary-foreground:   var(--secondary-foreground, var(--swiss-fg, #000000));
 
-  /* Secondary — muted grey panel */
-  --color-secondary:              var(--swiss-muted, #F2F2F2);
-  --color-secondary-foreground:   var(--swiss-fg, #000000);
+  --color-muted:                  var(--muted, var(--swiss-muted, #F2F2F2));
+  --color-muted-foreground:       var(--muted-foreground, #555555);
 
-  /* Muted */
-  --color-muted:                  var(--swiss-muted, #F2F2F2);
-  --color-muted-foreground:       #555555;   /* 5.7:1 on white — WCAG AA */
+  --color-accent:                 var(--accent, color-mix(in srgb, var(--swiss-accent, #FF3000) 8%, #FFFFFF));
+  --color-accent-foreground:      var(--accent-foreground, var(--swiss-fg, #000000));
 
-  /* Accent tint — very light Swiss Red wash for hover surfaces */
-  --color-accent:                 color-mix(in srgb, var(--swiss-accent, #FF3000) 8%, #FFFFFF);
-  --color-accent-foreground:      var(--swiss-fg, #000000);
+  --color-destructive:            var(--destructive, var(--swiss-accent, #FF3000));
+  --color-destructive-foreground: var(--destructive-foreground, #FFFFFF);
+  --color-success:                var(--success, #1A7A1A);
+  --color-warning:                var(--warning, #996600);
 
-  /* Semantic states */
-  --color-destructive:            var(--swiss-accent, #FF3000);  /* Red IS destructive */
-  --color-destructive-foreground: #FFFFFF;
-  --color-success:                #1A7A1A;   /* Dark green — sufficient contrast on white */
-  --color-warning:                #996600;   /* Dark amber — sufficient contrast on white */
+  --color-border:                 var(--border, var(--swiss-border, #000000));
+  --color-input:                  var(--input, var(--swiss-bg, #FFFFFF));
+  --color-ring:                   var(--ring, var(--swiss-accent, #FF3000));
 
-  /* Swiss: thick visible borders define structure (not shadows) */
-  --color-border:                 var(--swiss-border, #000000);
-  --color-input:                  var(--swiss-bg, #FFFFFF);
-  --color-ring:                   var(--swiss-accent, #FF3000);  /* Red focus ring */
+  --color-popover:                var(--popover, var(--swiss-bg, #FFFFFF));
+  --color-popover-foreground:     var(--popover-foreground, var(--swiss-fg, #000000));
 
-  /* Popover */
-  --color-popover:                var(--swiss-bg, #FFFFFF);
-  --color-popover-foreground:     var(--swiss-fg, #000000);
-
-  /* Swiss radius — everything is 0 */
-  --radius-sm: 0px;
-  --radius-md: 0px;
-  --radius-lg: 0px;
-  --radius-xl: 0px;
+  --radius-sm: var(--radius, 0px);
+  --radius-md: var(--radius, 0px);
+  --radius-lg: var(--radius, 0px);
+  --radius-xl: var(--radius, 0px);
 }
 
 /* ================================================================== */

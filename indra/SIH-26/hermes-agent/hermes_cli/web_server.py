@@ -256,6 +256,13 @@ async def _lifespan(app: "FastAPI"):
             pass
         if os.getenv("HERMES_DESKTOP") == "1":
             _terminate_desktop_managed_gateway()
+        try:
+            from hermes_cli.config import get_hermes_home
+            from hermes_cli.vscode_bridge_store import remove_vscode_runtime_file
+
+            remove_vscode_runtime_file(Path(get_hermes_home()))
+        except Exception:  # noqa: BLE001
+            pass
 
 
 def _app_state_default(app: "FastAPI", name: str, factory):
@@ -964,6 +971,7 @@ from hermes_cli.web_routers import (  # noqa: E402
     indra_voice as _indra_voice_routes,
     nexus as _nexus_routes,
     peers as _peers_routes,
+    vscode_bridge as _vscode_bridge_routes,
 )
 
 app.include_router(_indra_settings_routes.router)
@@ -999,6 +1007,7 @@ app.include_router(_tools_routes.router)
 app.include_router(_analytics_routes.router)
 app.include_router(_chat_ws_routes.router)
 app.include_router(_dashboard_ui_routes.router)
+app.include_router(_vscode_bridge_routes.router)
 
 # Plugin API routes and the dashboard auth routes (/login, /auth/*, /api/auth/*)
 # mount before the SPA catch-all so /{full_path:path} doesn't swallow them. Auth
@@ -1285,6 +1294,19 @@ def _on_server_started(
     _best_effort("process-identity registration", _register_identity)
 
     _write_dashboard_ready_file(actual_port)
+    def _publish_vscode_runtime() -> None:
+        from hermes_cli.config import get_hermes_home
+        from hermes_cli.vscode_bridge_store import write_vscode_runtime_file
+
+        write_vscode_runtime_file(
+            host=host,
+            port=actual_port,
+            session_token=_SESSION_TOKEN,
+            hermes_home=Path(get_hermes_home()),
+            auth_required=bool(getattr(app.state, "auth_required", False)),
+        )
+
+    _best_effort("vscode runtime descriptor", _publish_vscode_runtime)
     # Port-discovery sentinel parsed by the Desktop spawn (matches either
     # token). Written to fd 1: tui_gateway.server redirects sys.stdout to
     # stderr at import, and the Desktop watches child.stdout (#96282).

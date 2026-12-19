@@ -619,12 +619,31 @@ def _absorb_turn_result(
     return status_note
 
 
-def _complete_turn_payload(session: dict, st: _TurnRun, status_note: str | None, cols: int):
+def _complete_turn_payload(
+    session: dict, st: _TurnRun, status_note: str | None, cols: int, duration_s: float | None = None
+):
     """``(payload, raw, status)`` for message.complete; retains/clears the inflight turn and
     settles the hosted-room terminal receipt."""
     result, agent = st.result, st.agent
     raw, status, last_reasoning = _turn_outcome(result)
     payload = {"text": raw, "usage": _get_usage(agent), "status": status}
+    if duration_s is not None:
+        rounded_dur = round(max(0.0, float(duration_s)), 2)
+        payload["duration_s"] = rounded_dur
+        if status != "error" or raw:
+            with session["history_lock"]:
+                hist = session.get("history") or []
+                for msg in reversed(hist):
+                    if isinstance(msg, dict) and msg.get("role") == "assistant":
+                        meta = dict(msg.get("display_metadata") or {}) if isinstance(msg.get("display_metadata"), dict) else {}
+                        meta["duration_s"] = rounded_dur
+                        msg["display_metadata"] = meta
+                        break
+            db = getattr(agent, "_session_db", None)
+            db_sid = getattr(agent, "session_id", None) or session.get("session_key")
+            if db is not None and db_sid and hasattr(db, "merge_latest_message_metadata"):
+                with contextlib.suppress(Exception):
+                    db.merge_latest_message_metadata(db_sid, role="assistant", metadata={"duration_s": rounded_dur})
     if last_reasoning:
         payload["reasoning"] = last_reasoning
     if status_note:
@@ -795,7 +814,9 @@ def _run_prompt_submit(
                 display_metadata)
             status_note = _absorb_turn_result(
                 sid, session, st, text, display_kind, display_metadata)
-            payload, raw, status = _complete_turn_payload(session, st, status_note, cols)
+            payload, raw, status = _complete_turn_payload(
+                session, st, status_note, cols, duration_s=(time.monotonic() - _turn_started_monotonic)
+            )
             _emit("message.complete", sid, payload)
             goal_followup = _goal_followup_after_turn(sid, session, st.result, status, raw)
             if status == "complete":

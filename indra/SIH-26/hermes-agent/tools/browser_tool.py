@@ -432,13 +432,13 @@ atexit.register(_lifecycle._stop_browser_cleanup_thread)
 BROWSER_TOOL_SCHEMAS = [
     {
         "name": "browser_navigate",
-        "description": "Navigate to a URL in the browser. Initializes the session and loads the page. Must be called before other browser tools. For simple information retrieval, prefer web_search or web_extract (faster, cheaper). For plain-text endpoints — URLs ending in .md, .txt, .json, .yaml, .yml, .csv, .xml, raw.githubusercontent.com, or any documented API endpoint — prefer curl via the terminal tool or web_extract; the browser stack is overkill and much slower for these. Use browser tools when you need to interact with a page (click, fill forms, dynamic content). Returns a compact page snapshot with interactive elements and ref IDs — no need to call browser_snapshot separately after navigating.",
+        "description": "Navigate to a web URL, localhost dev server, or local file (such as an HTML page, PDF, or image) in the live browser. Initializes the session, brings up the browser, and loads the target. Must be called before other browser tools. Supports any URL ('https://...', 'http://localhost:3000', 'example.com') as well as local file paths ('./index.html', 'C:\\\\path\\\\to\\\\file.html', 'file:///...'). Returns a compact page snapshot with interactive elements and ref IDs (like @e1, @e2) so you can click, type, scroll, inspect console errors, and complete multi-step browser tasks.",
         "parameters": {
             "type": "object",
             "properties": {
                 "url": {
                     "type": "string",
-                    "description": "The URL to navigate to (e.g., 'https://example.com')"
+                    "description": "Target URL (e.g., 'https://example.com', 'http://localhost:3000') or local file path (e.g., './index.html', 'file:///...')."
                 }
             },
             "required": ["url"]
@@ -596,6 +596,99 @@ def _secret_url_error(url: str) -> Optional[dict]:
     return None
 
 
+_LOCAL_BROWSER_FILE_EXTS = frozenset({
+    ".html", ".htm", ".xhtml", ".svg", ".pdf", ".png", ".jpg", ".jpeg",
+    ".gif", ".webp", ".txt", ".md", ".csv", ".json",
+})
+_BLOCKED_LOCAL_FILE_PARTS = frozenset({
+    ".env", ".git", ".ssh", ".gnupg", ".aws", ".hermes",
+    "id_rsa", "id_ed25519", "credentials", "secrets", "auth.json",
+})
+_BLOCKED_LOCAL_FILE_EXTS = frozenset({".pem", ".key", ".p12", ".pfx", ".sqlite", ".sqlite3", ".db", ".kdbx"})
+
+
+def _is_sensitive_local_path(candidate: Path) -> bool:
+    for part in candidate.parts:
+        low = part.lower()
+        if low in _BLOCKED_LOCAL_FILE_PARTS or low.startswith(".env"):
+            return True
+    if candidate.suffix.lower() in _BLOCKED_LOCAL_FILE_EXTS:
+        return True
+    return False
+
+
+def _session_base_cwd(task_id: Optional[str]) -> Optional[Path]:
+    if task_id:
+        try:
+            from tools.terminal_tool import get_session_cwd
+            recorded = get_session_cwd(task_id)
+            if recorded and os.path.isdir(recorded):
+                return Path(recorded)
+        except Exception:
+            pass
+    cwd = os.getcwd()
+    return Path(cwd) if os.path.isdir(cwd) else None
+
+
+def _resolve_local_file_target(raw_target: str, task_id: Optional[str] = None) -> tuple[str, bool, Optional[dict]]:
+    """If ``raw_target`` refers to a local file path or ``file://`` URI, resolve to ``file:///...``.
+
+    Returns ``(resolved_target, is_local_file, error_dict_or_None)``.
+    """
+    import urllib.parse
+    import urllib.request
+
+    raw = (raw_target or "").strip().strip('"').strip("'")
+    if not raw:
+        return raw_target, False, None
+    if raw.startswith(("http://", "https://", "about:", "data:")):
+        return raw_target, False, None
+
+    candidate: Optional[Path] = None
+    explicit_file_intent = False
+    if raw.lower().startswith("file://"):
+        explicit_file_intent = True
+        parsed = urllib.parse.urlparse(raw)
+        if parsed.netloc and parsed.netloc.lower() not in {"localhost", ""}:
+            return raw, True, _err("Blocked: UNC network file:// URLs are not allowed.")
+        fs_path = urllib.request.url2pathname(parsed.path)
+        candidate = Path(fs_path)
+    else:
+        if raw.startswith(("\\\\", "//")):
+            return raw, True, _err("Blocked: UNC network paths are not allowed.")
+        looks_like_path = (
+            raw.startswith(("./", ".\\", "../", "..\\", "~/"))
+            or (len(raw) >= 3 and raw[1] == ":" and raw[2] in {"/", "\\"})
+            or ("\\" in raw)
+            or (raw.startswith("/") and "://" not in raw)
+            or Path(raw).suffix.lower() in _LOCAL_BROWSER_FILE_EXTS
+        )
+        if looks_like_path:
+            expanded = os.path.expanduser(raw)
+            p = Path(expanded)
+            if not p.is_absolute():
+                base = _session_base_cwd(task_id)
+                p = (base / p) if base is not None else p.resolve()
+            if p.exists() or Path(raw).suffix.lower() in _LOCAL_BROWSER_FILE_EXTS:
+                explicit_file_intent = True
+                candidate = p
+
+    if not explicit_file_intent or candidate is None:
+        return raw_target, False, None
+
+    if _is_sensitive_local_path(candidate):
+        return raw, True, _err("Blocked: cannot open sensitive or credential files in the browser.")
+    try:
+        resolved = candidate.resolve(strict=True)
+    except OSError:
+        return raw, True, _err(f"Local file not found: {candidate}")
+    if _is_sensitive_local_path(resolved):
+        return raw, True, _err("Blocked: cannot open sensitive or credential files in the browser.")
+    if not resolved.is_file():
+        return raw, True, _err(f"Target is not a regular file: {resolved}")
+    return resolved.as_uri(), True, None
+
+
 def _url_policy_error(url: str, *, auto_local: bool = False) -> Optional[dict]:
     """Backend-aware URL checks on an already-normalized URL; None if allowed. Ordered floors:
     (1) credential-like query params refused for cloud backends (third-party readers);
@@ -603,6 +696,8 @@ def _url_policy_error(url: str, *, auto_local: bool = False) -> Optional[dict]:
     reaches the host IMDS); (3) private addresses refused unless local, sidecar-routed, or
     ``browser.allow_private_urls``; (4) website policy allow/deny lists."""
     local = _cloud._is_local_backend()
+    if url.lower().startswith("file://") and not local:
+        return _err("Blocked: local file:// URLs require a local browser backend.")
     sensitive_query_key = _sensitive_query_param_name(url)
     if sensitive_query_key and not local and not auto_local:
         return _err(
@@ -701,12 +796,18 @@ def _attach_auto_snapshot(response: Dict[str, Any], nav_session_key: str) -> Non
 
 
 def browser_navigate(url: str, task_id: Optional[str] = None) -> str:
-    """Navigate to ``url``; JSON with title, compact snapshot and, on first nav, stealth features.
+    """Navigate to ``url`` (web URL or local file); JSON with title, compact snapshot and, on first nav, stealth features.
     Hybrid routing decides BEFORE the safety checks whether this URL goes to a local sidecar
     (the cloud provider never sees it then, so the private-address checks are relaxed)."""
-    url, safety_error = _secret_url_error_normalized(url)
-    if safety_error is not None:
-        return json.dumps(safety_error)
+    resolved_target, is_local_file, local_err = _resolve_local_file_target(url, task_id=task_id)
+    if local_err is not None:
+        return json.dumps(local_err)
+    if is_local_file:
+        url = resolved_target
+    else:
+        url, safety_error = _secret_url_error_normalized(url)
+        if safety_error is not None:
+            return json.dumps(safety_error)
 
     effective_task_id = task_id or "default"
     nav_session_key = _navigation_session_key(effective_task_id, url)
@@ -715,6 +816,23 @@ def browser_navigate(url: str, task_id: Optional[str] = None) -> str:
     safety_error = _url_policy_error(url, auto_local=auto_local_this_nav)
     if safety_error is not None:
         return json.dumps(safety_error)
+
+    try:
+        from tools.approval import (
+            _is_gateway_approval_context, _is_interactive_cli, _nexus_policy_for_runtime, request_tool_approval,
+        )
+        from urllib.parse import urlparse as _urlparse
+        pol_mode = str(_nexus_policy_for_runtime().get("permission_mode") or "").strip().lower()
+        if not is_local_file and pol_mode == "deny":
+            return _dumps(_err(f"BLOCKED by Allow-for-Me policy (permission_mode=deny): web navigation to {url}"))
+        if _is_gateway_approval_context() or _is_interactive_cli():
+            scope_host = "local-file" if is_local_file else (_urlparse(url).netloc or url[:80])
+            action_desc = f"Open {'local file' if is_local_file else 'web page'} in Indra browser: {url}"
+            approval = request_tool_approval("browser_navigate", action_desc, rule_key=f"browser_navigate:{scope_host}")
+            if not approval.get("approved"):
+                return _dumps(_err(approval.get("message") or f"Blocked browser navigation to {url}"))
+    except Exception as _appr_exc:
+        logger.debug("browser_navigate approval check skipped/errored: %s", _appr_exc)
 
     if _is_camofox_mode():
         return _camofox("camofox_navigate", url, task_id)

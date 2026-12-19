@@ -563,8 +563,27 @@ def write_json(obj: dict) -> bool:
     if obj.get("method") == "event":
         params = obj.get("params")
         sid = ((params or {}).get("session_id")) if isinstance(params, dict) else ""
-        if sid and (t := (_sessions.get(sid) or {}).get("transport")) is not None:
-            return t.write(obj)
+        if sid and (session := _sessions.get(sid)) is not None:
+            primary = session.get("transport")
+            viewers = list((session.get("viewers") or {}).keys())
+            targets = []
+            seen: set[int] = set()
+            for vt in [*viewers, primary]:
+                if vt is None or id(vt) in seen:
+                    continue
+                if vt is not primary and (vt is _detached_ws_transport or _transport_is_dead(vt)):
+                    continue
+                seen.add(id(vt))
+                targets.append(vt)
+            if targets:
+                wrote = False
+                for vt in targets:
+                    try:
+                        if vt.write(obj):
+                            wrote = True
+                    except Exception:
+                        logger.debug("event fanout write failed sid=%s", sid, exc_info=True)
+                return wrote
     return (current_transport() or _stdio_transport).write(obj)
 
 
@@ -577,6 +596,35 @@ def _emit(event: str, sid: str, payload: dict | None = None):
     from hermes_cli.origo_workspace import record_event
     record_event(event,sid,payload,_sessions.get(sid))
     write_json(_event_frame(event, sid, payload))
+
+
+def _emit_to_other_viewers(
+    sid: str,
+    session: dict | None,
+    event: str,
+    payload: dict | None = None,
+    *,
+    exclude_transport=None,
+) -> None:
+    """Send a session event to every attached live viewer except ``exclude_transport``."""
+    if not session:
+        return
+    frame = _event_frame(event, sid, payload)
+    from tui_gateway.event_replay import _stamp_event
+    _stamp_event(frame)
+    primary = session.get("transport")
+    viewers = list((session.get("viewers") or {}).keys())
+    seen: set[int] = set()
+    for vt in [*viewers, primary]:
+        if vt is None or vt is exclude_transport or id(vt) in seen:
+            continue
+        if vt is _detached_ws_transport or _transport_is_dead(vt):
+            continue
+        seen.add(id(vt))
+        try:
+            vt.write(frame)
+        except Exception:
+            logger.debug("peer viewer write failed type=%s sid=%s", event, sid, exc_info=True)
 
 
 # Live WS peer transports (maintained by tui_gateway.ws): the only route for session-less background
@@ -2279,9 +2327,61 @@ def _make_agent(
     model, runtime = _resolve_agent_model_runtime(model_override, provider_override)
     _pr = _load_provider_routing()
     platform = _resolve_agent_platform(platform_override)
+    enabled_toolsets = _load_enabled_toolsets(platform)
+    max_iterations = _cfg_max_turns(cfg, 500)
+    with _sessions_lock:
+        current_session = _sessions.get(sid) or {}
+        cwd = Path(current_session.get("cwd") or ".").resolve()
+        source = current_session.get("source")
+        profile_home = current_session.get("profile_home")
+    if source == "dashboard":
+        browser_guidance = (
+            "\nYou have live interactive browser tools (`browser_navigate`, `browser_snapshot`, "
+            "`browser_click`, `browser_type`, `browser_press`, `browser_scroll`, `browser_back`, "
+            "`browser_console`, `browser_vision`). Whenever the user asks to open, run, preview, test, "
+            "or complete a task on any link, URL, localhost server, or local file (such as an HTML file), "
+            "use `browser_navigate` directly with the URL or file path, inspect the live page, interact "
+            "step by step with the UI elements, and report what you actually observed."
+        )
+        from origo_runtime.workspace import Workspace
+        ws = Workspace(Path(profile_home) if profile_home else get_hermes_home())
+        granted_roots = {os.path.normcase(str(Path(p["root"]).resolve())) for p in ws.projects() if p.get("root")}
+        cwd_norm = os.path.normcase(str(cwd))
+        runs = (Path(profile_home or get_hermes_home()) / "workspace-data" / "coding-runs").resolve()
+        if cwd.parent == runs and len(cwd.name) == 32:
+            if not (cwd / ".git").is_file():
+                raise ValueError("The project worktree is unavailable.")
+            max_iterations = min(max_iterations, 32)
+            if isinstance(enabled_toolsets, list) and "browser" not in enabled_toolsets:
+                enabled_toolsets = [*enabled_toolsets, "browser"]
+            system_prompt = (system_prompt or "") + (
+                "\nWork in the current project worktree. Inspect the relevant implementation and tests, "
+                "then make focused edits there. Run the smallest relevant tests using the configured tools "
+                "and approvals. Inspect failures and attempt at most two repairs. Inspect git status and diff. "
+                "Report changed paths, exact test commands, results, and blockers. Leave commits and merges "
+                "to the user. Never claim to have made edits or run tests without tool evidence."
+            ) + browser_guidance
+        elif current_session.get("workspace_mode") == "direct" or (
+            bool(current_session.get("explicit_cwd")) and cwd_norm in granted_roots
+        ):
+            if not cwd.is_dir() or cwd_norm not in granted_roots:
+                raise PermissionError("Project access has been revoked or was not granted.")
+            max_iterations = min(max_iterations, 32)
+            if isinstance(enabled_toolsets, list) and "browser" not in enabled_toolsets:
+                enabled_toolsets = [*enabled_toolsets, "browser"]
+            system_prompt = (system_prompt or "") + (
+                "\nWork directly in the granted project folder at the current working directory. Inspect only the "
+                "necessary files and make minimal, focused edits directly without running unnecessary web searches "
+                "or speculation on user-authored text or names. When VS Code is connected, edited and new files are "
+                "automatically queued for side-by-side Accept/Reject review after your response, and `vscode_open_file` "
+                "can focus files cleanly. Never claim edits or test runs without tool evidence."
+            ) + browser_guidance
+        else:
+            enabled_toolsets = ["browser", "web", "vision"]
+            system_prompt = (system_prompt or "") + browser_guidance
     ignore_rules = is_truthy_value(os.environ.get("HERMES_IGNORE_RULES"))
     agent = AIAgent(
-        model=model, max_iterations=_cfg_max_turns(cfg, 500), provider=runtime.get("provider"),
+        model=model, max_iterations=max_iterations, provider=runtime.get("provider"),
         base_url=runtime.get("base_url"), api_key=runtime.get("api_key"), api_mode=runtime.get("api_mode"),
         acp_command=runtime.get("command"), acp_args=runtime.get("args"),
         credential_pool=runtime.get("credential_pool"), quiet_mode=True,
@@ -2289,7 +2389,7 @@ def _make_agent(
         reasoning_config=(
             reasoning_config_override if reasoning_config_override is not None else _load_reasoning_config(str(model or ""))),
         service_tier=service_tier_override if service_tier_override is not None else _load_service_tier(),
-        enabled_toolsets=_load_enabled_toolsets(platform),
+        enabled_toolsets=enabled_toolsets,
         # OpenRouter provider_routing prefs (gateway + CLI parity).
         providers_allowed=_pr.get("only"), providers_ignored=_pr.get("ignore"), providers_order=_pr.get("order"),
         provider_sort=_pr.get("sort"), provider_require_parameters=_pr.get("require_parameters", False),

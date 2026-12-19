@@ -166,8 +166,8 @@ def _resolve_session_id(db, session_id: str) -> Optional[str]:
 def get_sessions(
     limit: int = Query(20, ge=0, le=100), offset: int = Query(0, ge=0), min_messages: int = 0,
     archived: str = "exclude", order: str = "created", source: str = None, sources: str = None,
-    exclude_sources: str = None, cwd_prefix: str = None, full: bool = False,
-    profile: Optional[str] = None):
+    exclude_sources: str = None, cwd_prefix: str = None, workspace_root: str = None,
+    library_only: bool = False, full: bool = False, profile: Optional[str] = None):
     """List sessions.
 
     ``order=recent`` sorts by latest activity across the compression chain, so
@@ -184,6 +184,19 @@ def get_sessions(
         # Auto-archive is the only write on this GET path: run it on its own
         # maintenance connection, then open the listing connection read-only.
         _maybe_auto_archive_for_profile(profile)
+        exclude_roots: list[str] | None = None
+        if library_only and not workspace_root:
+            try:
+                from hermes_cli.origo_workspace import workspace as _origo_workspace
+                from hermes_cli.web_server_profiles import _profile_scope
+                with _profile_scope(profile):
+                    exclude_roots = [
+                        str(p["root"])
+                        for p in _origo_workspace().projects()
+                        if p.get("root")
+                    ] or None
+            except Exception:
+                exclude_roots = None
         db = _open_session_db_for_profile(profile, read_only=True)
         try:
             min_message_count = max(0, min_messages)
@@ -196,6 +209,7 @@ def get_sessions(
             scope = dict(
                 source=source or None, sources=source_list or None,
                 exclude_sources=exclude_list or None, cwd_prefix=(cwd_prefix or None),
+                workspace_root=(workspace_root or None), exclude_roots=exclude_roots,
                 min_message_count=min_message_count, include_archived=include_archived,
                 archived_only=archived_only)
             sessions = db.list_sessions_rich(

@@ -193,7 +193,7 @@ function CapabilityBadges({
         </span>
       )}
       {capabilities.model_family && (
-        <span className="inline-flex items-center bg-muted px-1.5 py-0.5 text-xs font-medium text-text-secondary">
+        <span className="indra-model-role inline-flex items-center px-1.5 py-0.5 text-xs font-medium">
           {capabilities.model_family}
         </span>
       )}

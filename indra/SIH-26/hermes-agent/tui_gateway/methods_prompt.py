@@ -17,6 +17,21 @@ _STALE_TARGET_MSG = "target user message is no longer in session history"
 _GROUP_PROBE_FAILED_MSG = "Could not verify this group. Try again after the gateway recovers."
 
 
+def _strip_appended_prompt_context(raw: str) -> str:
+    """Remove backend/editor context tails appended to user prompts for UI display."""
+    import re
+    cleaned = re.sub(r"\n*\s*\[VS Code Editor Context\][\s\S]*$", "", raw)
+    cleaned = re.sub(r"\n*\s*Additional user-selected context:[\s\S]*$", "", cleaned)
+    cleaned = re.sub(
+        r"\n*\s*Current Knowledge collection for follow-up retrieval:[\s\S]*$",
+        "",
+        cleaned,
+    )
+    cleaned = re.sub(r"\n*\s*<document_evidence>[\s\S]*$", "", cleaned)
+    cleaned = cleaned.strip()
+    return cleaned or raw.strip()
+
+
 def _history_user_indices(history: list) -> list:
     """Indices of canonical live-user turns, including composite carriers."""
     from agent.context_compressor import user_originated_turn_view
@@ -572,10 +587,11 @@ def _(rid, params: dict) -> dict:
     turn_isolation = _session_uses_compute_host(session, _load_dashboard_process_isolation_config())
     if internal_hosted_submit and turn_isolation:
         return _err(rid, 4121, "hosted room turns do not support isolated compute workers yet")
-    # Re-bind to the current transport: streaming must stay on the active websocket even
-    # if a disconnect/fallback moved the session to stdio.
+    # Attach the active transport as a live viewer without dropping other open windows
+    # (e.g. VS Code + Desktop watching the same chat simultaneously).
     if (t := current_transport()) is not None:
-        session["transport"] = t
+        with session["history_lock"]:
+            _attach_session_viewer(session, t)
     # Claim the turn against a possibly-running session (busy/queued reply, else fall
     # through once ``running`` is observed False).  The provider interrupt happens after
     # history_lock is released (a non-interruptible tool may hold it); if the old turn
@@ -620,6 +636,15 @@ def _(rid, params: dict) -> dict:
             isolated_response["error"].get("message", "unknown error"))
     if (err := _persist_session_row_for_submit(rid, session)) is not None:
         return err
+    if display_kind != "hidden" and isinstance(text, str) and text.strip():
+        raw_display = params.get("display_text")
+        visible_text = (
+            raw_display.strip()
+            if isinstance(raw_display, str) and raw_display.strip()
+            else _strip_appended_prompt_context(text)
+        )
+        _emit_to_other_viewers(sid, session, "message.user", {"text": visible_text}, exclude_transport=t)
+    _broadcast_global_event("sessions.changed", {"session_id": sid})
     # A completed FAILED build must not wedge the session: rebuild, don't replay it.
     if not _restart_completed_failed_agent_build(sid, session, session.get("agent_ready")):
         _start_agent_build(sid, session)
@@ -1161,11 +1186,21 @@ def _(rid, params: dict) -> dict:
         session = _approval_respond_session_fallback(params)
         if session is None:
             return err
-    return _approval_reply(
+    reply = _approval_reply(
         rid, "resolved",
         lambda a: a.resolve_gateway_approval(
             session["session_key"], params.get("choice", "deny"),
             resolve_all=params.get("all", False), request_id=params.get("request_id")))
+    if not reply.get("error") and (req_id := str(params.get("request_id") or "")):
+        target_sid = next((k for k, v in _sessions.items() if v is session), str(params.get("session_id") or ""))
+        _emit_to_other_viewers(
+            target_sid,
+            session,
+            "approval.expire",
+            {"request_id": req_id},
+            exclude_transport=current_transport(),
+        )
+    return reply
 
 
 def register(server) -> None:

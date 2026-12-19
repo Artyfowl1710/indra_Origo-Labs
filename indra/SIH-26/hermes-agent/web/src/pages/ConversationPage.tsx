@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
-import { ArrowUp, Brain, Check, ChevronDown, ChevronLeft, ChevronRight, CircleCheck, Code2, Eye, FileCode, FileSpreadsheet, FileText, Headphones, HelpCircle, Lightbulb, Mic, MicOff, MessageSquarePlus, Paperclip, Presentation, Send, Settings, ShieldAlert, Sparkles, Square, Terminal, Wrench, X } from "lucide-react";
+import { ArrowUp, AudioLines, Brain, Check, CheckCheck, ChevronDown, ChevronLeft, ChevronRight, CircleCheck, Code2, Eye, FileCode, FileSpreadsheet, FileText, FolderCode, HelpCircle, Lightbulb, Mic, MicOff, MessageSquarePlus, Paperclip, Presentation, Send, Settings, ShieldAlert, ShieldCheck, Sparkles, Square, Terminal, Wrench, X } from "lucide-react";
 import { GatewayClient, type GatewayEvent } from "@/lib/gatewayClient";
 import { api, fetchJSON } from "@/lib/api";
 import { ChatSessionList } from "@/components/ChatSessionList";
@@ -23,8 +23,85 @@ import { extractArtifactPaths,artifactDisplayText } from "@/lib/artifact-paths";
 import {artifactOpenMessage} from "@/lib/artifact-errors";
 
 type Activity = { kind: "thought" | "tool"; text: string; startedAt?: number; duration?: number; id?: string; detail?: string; status?: "running" | "complete" };
-type Message = { role: "user" | "assistant"; text: string; reasoning?: string; activity?: Activity[] };
-type TextPayload = { text?: string; status?: string };
+type Message = { role: "user" | "assistant"; text: string; reasoning?: string; activity?: Activity[]; workedSeconds?: number };
+type TextPayload = { text?: string; status?: string; duration_s?: number };
+type VscodeReviewChange = {
+  path: string;
+  file_name: string;
+  original_exists: boolean;
+  original_content: string;
+  new_content: string;
+  is_new_file: boolean;
+  updated_at?: number;
+};
+
+type DiffPreviewLine = { kind: "+" | "-" | " "; text: string };
+
+function computeCompactLineDiff(
+  originalExists: boolean,
+  originalText: string,
+  newText: string,
+): { addedCount: number; removedCount: number; lines: DiffPreviewLine[] } {
+  const oldLines = originalExists && originalText ? originalText.split(/\r?\n/) : [];
+  const newLines = newText ? newText.split(/\r?\n/) : [];
+  let prefix = 0;
+  while (prefix < oldLines.length && prefix < newLines.length && oldLines[prefix] === newLines[prefix]) {
+    prefix++;
+  }
+  let suffix = 0;
+  while (
+    suffix < oldLines.length - prefix &&
+    suffix < newLines.length - prefix &&
+    oldLines[oldLines.length - 1 - suffix] === newLines[newLines.length - 1 - suffix]
+  ) {
+    suffix++;
+  }
+  const midOld = oldLines.slice(prefix, oldLines.length - suffix);
+  const midNew = newLines.slice(prefix, newLines.length - suffix);
+  const out: DiffPreviewLine[] = [];
+  if (prefix > 0 && (midOld.length > 0 || midNew.length > 0)) {
+    out.push({ kind: " ", text: oldLines[prefix - 1] });
+  }
+  if (midOld.length * midNew.length <= 25000 && midOld.length > 0 && midNew.length > 0) {
+    const m = midOld.length;
+    const n = midNew.length;
+    const dp: number[][] = Array.from({ length: m + 1 }, () => new Array<number>(n + 1).fill(0));
+    for (let i = m - 1; i >= 0; i--) {
+      for (let j = n - 1; j >= 0; j--) {
+        dp[i][j] = midOld[i] === midNew[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
+      }
+    }
+    let i = 0;
+    let j = 0;
+    let addedCount = 0;
+    let removedCount = 0;
+    while (i < m && j < n) {
+      if (midOld[i] === midNew[j]) {
+        out.push({ kind: " ", text: midOld[i] });
+        i++;
+        j++;
+      } else if (dp[i + 1][j] >= dp[i][j + 1]) {
+        out.push({ kind: "-", text: midOld[i++] });
+        removedCount++;
+      } else {
+        out.push({ kind: "+", text: midNew[j++] });
+        addedCount++;
+      }
+    }
+    while (i < m) {
+      out.push({ kind: "-", text: midOld[i++] });
+      removedCount++;
+    }
+    while (j < n) {
+      out.push({ kind: "+", text: midNew[j++] });
+      addedCount++;
+    }
+    return { addedCount, removedCount, lines: out };
+  }
+  for (const line of midOld) out.push({ kind: "-", text: line });
+  for (const line of midNew) out.push({ kind: "+", text: line });
+  return { addedCount: midNew.length, removedCount: midOld.length, lines: out };
+}
 type PendingApproval = {
   requestId: string;
   command?: string;
@@ -60,22 +137,115 @@ function isImageAttachment(file: File): boolean {
   return file.type.startsWith("image/") || /\.(png|jpe?g|gif|webp|bmp|tiff?|heic)$/i.test(file.name);
 }
 
-function historyMessages(value: unknown): Message[] {
-  if (!Array.isArray(value)) return [];
-  return value.flatMap((item): Message[] => {
-    if (!item || typeof item !== "object") return [];
-    const row = item as Record<string, unknown>;
-    const role = row.role === "user" || row.role === "assistant" ? row.role : null;
-    let text = typeof row.text === "string" ? row.text : typeof row.content === "string" ? row.content : "";
-    let reasoning = typeof row.reasoning === "string" ? row.reasoning : typeof row.reasoning_content === "string" ? row.reasoning_content : "";
-    return role && (text || reasoning) ? [{ role, text, ...(reasoning ? { reasoning, activity: [{ kind: "thought", text }] } : {}) }] : [];
-  });
+function stripAppendedPromptContext(raw: string): string {
+  const cleaned = raw
+    .replace(/\n*\s*\[VS Code Editor Context\][\s\S]*$/, "")
+    .replace(/\n*\s*Additional user-selected context:[\s\S]*$/, "")
+    .replace(/\n*\s*Current Knowledge collection for follow-up retrieval:[\s\S]*$/, "")
+    .replace(/\n*\s*<document_evidence>[\s\S]*$/, "")
+    .trim();
+  return cleaned || raw.trim();
 }
 
-function ResponseActivity({ activity, active }: { activity?: Activity[]; active: boolean }) {
+function extractHistoryReasoning(row: Record<string, unknown>): string {
+  for (const key of ["reasoning", "reasoning_content"] as const) {
+    const val = row[key];
+    if (typeof val === "string" && val.trim()) return val.trim();
+  }
+  const rd = row.reasoning_details;
+  if (Array.isArray(rd)) {
+    const parts: string[] = [];
+    for (const entry of rd) {
+      if (!entry || typeof entry !== "object") continue;
+      const rec = entry as Record<string, unknown>;
+      const txt = rec.text ?? rec.summary ?? rec.content;
+      if (typeof txt === "string" && txt.trim()) parts.push(txt.trim());
+    }
+    if (parts.length) return parts.join("\n\n");
+  }
+  return "";
+}
+
+function historyMessages(value: unknown): Message[] {
+  if (!Array.isArray(value)) return [];
+  const out: Message[] = [];
+  let pendingActivity: Activity[] = [];
+
+  for (const item of value) {
+    if (!item || typeof item !== "object") continue;
+    const row = item as Record<string, unknown>;
+    const rawRole = typeof row.role === "string" ? row.role : "";
+    if (rawRole === "tool") {
+      const name = typeof row.name === "string" && row.name.trim() ? row.name.trim() : "tool";
+      const detail = typeof row.context === "string" && row.context.trim() ? row.context.trim() : undefined;
+      pendingActivity.push({ kind: "tool", text: name, ...(detail ? { detail } : {}), status: "complete" });
+      continue;
+    }
+    if (rawRole === "user") {
+      if (pendingActivity.length > 0) {
+        out.push({ role: "assistant", text: "", activity: pendingActivity });
+        pendingActivity = [];
+      }
+      let text = typeof row.text === "string" ? row.text : typeof row.content === "string" ? row.content : "";
+      if (text) text = stripAppendedPromptContext(text);
+      if (text) out.push({ role: "user", text });
+      continue;
+    }
+    if (rawRole === "assistant") {
+      let text = typeof row.text === "string" ? row.text : typeof row.content === "string" ? row.content : "";
+      const reasoning = extractHistoryReasoning(row);
+      if (reasoning) {
+        pendingActivity.push({ kind: "thought", text: reasoning, status: "complete" });
+      }
+      const stepOnly = Boolean(row.step_only);
+      if (stepOnly || (!text.trim() && !reasoning && pendingActivity.length > 0)) {
+        continue;
+      }
+      if (!text.trim() && pendingActivity.length === 0) continue;
+      const meta = row.display_metadata && typeof row.display_metadata === "object"
+        ? (row.display_metadata as Record<string, unknown>)
+        : null;
+      const workedSeconds =
+        typeof row.duration_s === "number" && Number.isFinite(row.duration_s)
+          ? row.duration_s
+          : meta && typeof meta.duration_s === "number" && Number.isFinite(meta.duration_s)
+            ? meta.duration_s
+            : undefined;
+      const activity = pendingActivity.length ? pendingActivity : undefined;
+      pendingActivity = [];
+      out.push({
+        role: "assistant",
+        text,
+        ...(reasoning ? { reasoning } : {}),
+        ...(activity ? { activity } : {}),
+        ...(workedSeconds !== undefined ? { workedSeconds } : {}),
+      });
+    }
+  }
+  if (pendingActivity.length > 0) {
+    out.push({ role: "assistant", text: "", activity: pendingActivity });
+  }
+  return out;
+}
+
+function formatWorkedDuration(seconds?: number): string {
+  if (seconds === undefined || !Number.isFinite(seconds)) return "";
+  const total = Math.max(1, Math.round(seconds));
+  if (total >= 60) {
+    const mins = Math.floor(total / 60);
+    const secs = total % 60;
+    return secs > 0 ? `Worked ${mins}min ${secs}sec` : `Worked ${mins}min`;
+  }
+  return `Worked ${total}sec`;
+}
+
+function ResponseActivity({ activity, active, workedSeconds, liveElapsedSeconds }: { activity?: Activity[]; active: boolean; workedSeconds?: number; liveElapsedSeconds?: number }) {
   if (!activity?.length) return null;
+  const durLabel = active
+    ? (liveElapsedSeconds && liveElapsedSeconds > 0 ? formatWorkedDuration(liveElapsedSeconds).replace(/^Worked /, "") : "")
+    : formatWorkedDuration(workedSeconds);
   return <details className="indra-reasoning mb-4">
-    <summary><Brain size={17} aria-hidden="true" /><span>{active ? "Working…" : "How INDRA worked"}</span><span className="indra-reasoning-count">{activity.length} {activity.length === 1 ? "step" : "steps"}</span><ChevronDown className="indra-reasoning-chevron" size={16} aria-hidden="true" /></summary>
+    <summary><Brain size={17} aria-hidden="true" /><span>{active ? "Working…" : "How INDRA worked"}</span><span className="indra-reasoning-count">{activity.length} {activity.length === 1 ? "step" : "steps"}{durLabel ? ` · ${durLabel}` : ""}</span><ChevronDown className="indra-reasoning-chevron" size={16} aria-hidden="true" /></summary>
     <div className="indra-reasoning-content">
       {activity.map((item, index) => <div key={item.id ?? index} className="indra-reasoning-step">
         <div className="indra-reasoning-rail">{item.kind === "thought" ? <Brain size={16} aria-hidden="true" /> : <Wrench size={16} aria-hidden="true" />}</div>
@@ -95,18 +265,18 @@ function getArtifactBadge(filename: string): { label: string; icon: React.ReactN
     return { label: "POWERPOINT", icon: <Presentation size={14} className="text-orange-500" />, color: "border-orange-500/30 bg-orange-500/10 text-orange-700" };
   }
   if (["pdf"].includes(ext)) {
-    return { label: "PDF DOCUMENT", icon: <FileText size={14} className="text-rose-500" />, color: "border-rose-500/30 bg-rose-500/10 text-rose-700" };
+    return { label: "PDF DOCUMENT", icon: <FileText size={14} className="text-rose-500" />, color: "border-rose-500/30 bg-rose-500/10 text-card-foreground" };
   }
   if (["md", "markdown"].includes(ext)) {
-    return { label: "MARKDOWN", icon: <FileText size={14} className="text-sky-500" />, color: "border-sky-500/30 bg-sky-500/10 text-sky-700" };
+    return { label: "MARKDOWN", icon: <FileText size={14} className="text-sky-500" />, color: "border-sky-500/30 bg-sky-500/10 text-card-foreground" };
   }
   if (["py", "js", "ts", "json", "html"].includes(ext)) {
-    return { label: ext.toUpperCase(), icon: <FileCode size={14} className="text-emerald-500" />, color: "border-emerald-500/30 bg-emerald-500/10 text-emerald-700" };
+    return { label: ext.toUpperCase(), icon: <FileCode size={14} className="text-emerald-500" />, color: "border-emerald-500/30 bg-emerald-500/10 text-card-foreground" };
   }
   if (["csv", "xlsx", "xls"].includes(ext)) {
-    return { label: "SPREADSHEET", icon: <FileSpreadsheet size={14} className="text-amber-500" />, color: "border-amber-500/30 bg-amber-500/10 text-amber-700" };
+    return { label: "SPREADSHEET", icon: <FileSpreadsheet size={14} className="text-amber-500" />, color: "border-amber-500/30 bg-amber-500/10 text-card-foreground" };
   }
-  return { label: "DELIVERABLE", icon: <FileText size={14} className="text-slate-500" />, color: "border-slate-500/30 bg-slate-500/10 text-slate-700" };
+  return { label: "DELIVERABLE", icon: <FileText size={14} className="text-muted-foreground" />, color: "border-border bg-muted/50 text-card-foreground" };
 }
 
 function MessageArtifactCards({ text, onOpenArtifact }: { text: string; onOpenArtifact: (path: string) => void }) {
@@ -114,29 +284,29 @@ function MessageArtifactCards({ text, onOpenArtifact }: { text: string; onOpenAr
   if (!paths.length) return null;
 
   return (
-    <div className="mt-3 flex flex-wrap gap-2 pt-2 border-t border-slate-200/60">
+    <div className="mt-3 flex flex-wrap gap-2 pt-2 border-t border-border/60">
       {paths.map((p) => {
         const name = p.split(/[/\\]/).pop() || p;
         const badge = getArtifactBadge(name);
         return (
           <div
             key={p}
-            className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white/95 px-3 py-2 shadow-sm transition-all hover:border-sky-400 hover:shadow-md"
+            className="flex items-center gap-2 rounded-xl border border-border bg-card px-3 py-2 shadow-sm transition-all hover:border-sky-400 hover:shadow-md"
           >
-            <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-slate-100">
+            <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-card">
               {badge.icon}
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-1.5">
-                <span className="truncate font-mono text-xs font-semibold text-slate-800">{name}</span>
+                <span className="truncate font-mono text-xs font-semibold text-card-foreground">{name}</span>
                 <span className={`rounded px-1 text-[9px] font-bold ${badge.color}`}>{badge.label}</span>
               </div>
-              <div className="text-[10px] text-slate-400 font-mono truncate max-w-[180px]">{p}</div>
+              <div className="text-[10px] text-muted-foreground font-mono truncate max-w-[180px]">{p}</div>
             </div>
             <button
               type="button"
               onClick={() => onOpenArtifact(p)}
-              className="ml-1 flex items-center gap-1 rounded-lg bg-sky-50 px-2 py-1 text-xs font-medium text-sky-700 hover:bg-sky-100 transition-colors"
+              className="ml-1 flex items-center gap-1 rounded-lg bg-card px-2 py-1 text-xs font-medium text-card-foreground hover:bg-muted transition-colors"
             >
               <Eye size={12} />
               <span>Preview</span>
@@ -152,13 +322,40 @@ export default function ConversationPage({ isActive = true }: { isActive?: boole
   const [params, setParams] = useSearchParams();
   const resume = params.get("resume");
   const projectId = params.get("project") || "library";
+  const [projectRoots, setProjectRoots] = useState<Record<string, string>>({});
+  const [resumedWorktree, setResumedWorktree] = useState("");
+  const [createdWorktree, setWorktree] = useState("");
+  const [workMode, setWorkMode] = useState<"" | "worktree" | "direct">("");
+  const worktree = resume ? resumedWorktree : createdWorktree;
+  const activeWorkMode: "" | "worktree" | "direct" = resume
+    ? (resumedWorktree ? "worktree" : "")
+    : (createdWorktree ? (workMode || (/[\\/]workspace-data[\\/]coding-runs[\\/][a-f0-9]{32}$/i.test(createdWorktree) ? "worktree" : "direct")) : "");
+  const [preparingWork, setPreparingWork] = useState(false);
   const [citations,setCitations]=useState<Evidence["citations"]>([]);
   const { profile: scopedProfile } = useProfileScope();
+  const refreshProjectRoots = useCallback(() => {
+    void workspaceApi.projects(scopedProfile ?? "").then((res) => {
+      const map: Record<string, string> = {};
+      for (const p of res.projects) {
+        if (p.id && p.root) map[p.id] = p.root;
+      }
+      setProjectRoots(map);
+    }).catch(() => {});
+  }, [scopedProfile]);
+  useEffect(() => {
+    refreshProjectRoots();
+    window.addEventListener("indra:projects-changed", refreshProjectRoots);
+    return () => window.removeEventListener("indra:projects-changed", refreshProjectRoots);
+  }, [refreshProjectRoots]);
+  const selectedProjectRoot = projectId !== "library" ? (projectRoots[projectId] || "") : "";
   const [revision, setRevision] = useState(0);
   const [messages, setMessages] = useState<Message[]>([]);
   const [draft, setDraft] = useState(()=>sessionStorage.getItem("indra-start-draft")||"");
   useEffect(()=>{sessionStorage.removeItem("indra-start-draft");},[]);
   const [busy, setBusy] = useState(false);
+  const [liveStatus, setLiveStatus] = useState("");
+  const [elapsedSeconds, setElapsedSeconds] = useState(0);
+  const turnStartedAtRef = useRef<number | null>(null);
   const [ready, setReady] = useState(false);
   const [error, setError] = useState("");
   const [attachments, setAttachments] = useState<File[]>([]);
@@ -166,6 +363,7 @@ export default function ConversationPage({ isActive = true }: { isActive?: boole
   const setAttachment = (file:File|null) => setAttachments(file?[file]:[]);
   const [modelOpen, setModelOpen] = useState(false);
   const [currentModel, setCurrentModel] = useState("");
+  const [reasoningEffort, setReasoningEffort] = useState<string>("medium");
   const [storedSessionId,setStoredSessionId]=useState("");
   const [goalNotice,setGoalNotice]=useState("");
   const [recordVoice,setRecordVoice]=useState<((entries:RecordInput[])=>Promise<void>)|undefined>();
@@ -184,6 +382,12 @@ export default function ConversationPage({ isActive = true }: { isActive?: boole
       .catch(error=>{if(request===artifactRequest.current)setArtifactProblem({path,message:artifactOpenMessage(error)});});
   };
   const [conversationModeOpen, setConversationModeOpen] = useState(false);
+  const [vscodeConnected, setVscodeConnected] = useState(false);
+  const [vscodeAutoAccept, setVscodeAutoAccept] = useState(false);
+  const [vscodeReviewChanges, setVscodeReviewChanges] = useState<VscodeReviewChange[]>([]);
+  const [reviewPanelOpen, setReviewPanelOpen] = useState(false);
+  const [expandedDiffPaths, setExpandedDiffPaths] = useState<Record<string, boolean>>({});
+  const [vscodeBusyPath, setVscodeBusyPath] = useState<string | null>(null);
   const [serverSettingsOpen, setServerSettingsOpen] = useState(false);
   const [serverStatus, setServerStatus] = useState<{
     connected: boolean;
@@ -254,9 +458,36 @@ export default function ConversationPage({ isActive = true }: { isActive?: boole
     clientRef.current = client;
     sessionRef.current = "";
     const belongs = (event: GatewayEvent) => event.session_id === sessionRef.current;
-    const offGoal=client.on<{kind?:string;text?:string}>("status.update",event=>{if(belongs(event)&&event.payload?.kind==="goal")setGoalNotice(event.payload.text??"");});
+    const offGoal=client.on<{kind?:string;text?:string}>("status.update",event=>{
+      if(!belongs(event))return;
+      if(event.payload?.kind==="goal")setGoalNotice(event.payload.text??"");
+      else if(event.payload?.text)setLiveStatus(event.payload.text);
+    });
+    const offStart = client.on("message.start", (event) => {
+      if (!belongs(event)) return;
+      if (turnStartedAtRef.current === null) turnStartedAtRef.current = Date.now();
+      setBusy(true);
+    });
+    const offUser = client.on<TextPayload>("message.user", (event) => {
+      const incoming = event.payload?.text ? stripAppendedPromptContext(event.payload.text) : "";
+      if (!belongs(event) || !incoming) return;
+      if (turnStartedAtRef.current === null) turnStartedAtRef.current = Date.now();
+      setBusy(true);
+      setMessages((current) => {
+        const last = current[current.length - 1];
+        if (last?.role === "user" && last.text === incoming) return current;
+        return [...current, { role: "user", text: incoming }];
+      });
+    });
+    const offSessionsChanged = client.on<{ session_id?: string }>("sessions.changed", (event) => {
+      window.dispatchEvent(new CustomEvent("indra:sessions-changed", { detail: event.payload }));
+    });
+    const offProjectsChanged = client.on("projects.changed", () => {
+      window.dispatchEvent(new CustomEvent("indra:projects-changed"));
+    });
     const offDelta = client.on<TextPayload>("message.delta", (event) => {
       if (!belongs(event) || !event.payload?.text) return;
+      setLiveStatus("");
       setMessages((current) => {
         const next = [...current];
         const last = next[next.length - 1];
@@ -315,6 +546,14 @@ export default function ConversationPage({ isActive = true }: { isActive?: boole
     const offComplete = client.on<TextPayload>("message.complete", (event) => {
       if (!belongs(event)) return;
       setBusy(false);
+      setLiveStatus("");
+      const elapsed =
+        typeof event.payload?.duration_s === "number"
+          ? event.payload.duration_s
+          : turnStartedAtRef.current !== null
+            ? (Date.now() - turnStartedAtRef.current) / 1000
+            : undefined;
+      turnStartedAtRef.current = null;
       // A new chat can be below the sidebar's message threshold when a tool
       // emits its title. Re-read after the completed turn has been persisted.
       window.dispatchEvent(new CustomEvent("indra:session-title-changed",{detail:{profile:scopedProfile??""}}));
@@ -323,14 +562,24 @@ export default function ConversationPage({ isActive = true }: { isActive?: boole
         const last = next[next.length - 1];
         const rawText = event.payload?.text || last?.text || "";
         const sanitized = rawText;
-        if (last?.role === "assistant") next[next.length - 1] = { ...last, text: sanitized, activity: last.activity?.map((item) => item.status === "running" ? { ...item, duration: item.startedAt ? (Date.now() - item.startedAt) / 1000 : undefined, status: "complete" as const } : item) };
-        else if (event.payload?.text) next.push({ role: "assistant", text: event.payload.text });
+        if (last?.role === "assistant") {
+          next[next.length - 1] = {
+            ...last,
+            text: sanitized,
+            ...(elapsed !== undefined ? { workedSeconds: elapsed } : {}),
+            activity: last.activity?.map((item) => item.status === "running" ? { ...item, duration: item.startedAt ? (Date.now() - item.startedAt) / 1000 : undefined, status: "complete" as const } : item),
+          };
+        } else if (event.payload?.text) {
+          next.push({ role: "assistant", text: event.payload.text, ...(elapsed !== undefined ? { workedSeconds: elapsed } : {}) });
+        }
         return next;
       });
     });
     const offError = client.on<TextPayload>("error", (event) => {
       if (belongs(event)) {
         setBusy(false);
+        setLiveStatus("");
+        turnStartedAtRef.current = null;
         setError(event.payload?.text || "The response failed. Please try again.");
       }
     });
@@ -420,15 +669,38 @@ export default function ConversationPage({ isActive = true }: { isActive?: boole
     void (async () => {
       try {
         await client.connect();
-        const selectedProject=projectId!=="library"?(await workspaceApi.projects()).projects.find(p=>p.id===projectId):null;
+        const selectedProject=projectId!=="library"?(await workspaceApi.projects(scopedProfile ?? "")).projects.find(p=>p.id===projectId):null;
         if(projectId!=="library"&&!selectedProject)throw new Error("Project access is no longer granted. Choose another project.");
-        const result = await client.request<{ session_id: string; stored_session_id?:string; messages?: unknown; info?: { model?: string;stored_session_id?:string } }>(
+        const result = await client.request<{
+          session_id: string;
+          stored_session_id?: string;
+          running?: boolean;
+          turn_started_at?: number;
+          status?: string;
+          inflight?: { user?: string; assistant?: string };
+          messages?: unknown;
+          info?: { cwd?: string; model?: string; stored_session_id?: string };
+        }>(
           resume ? "session.resume" : "session.create",
           resume
             ? { session_id: resume, source: "dashboard", ...(scopedProfile ? { profile: scopedProfile } : {}) }
-            : { source: "dashboard", ...(selectedProject?{cwd:selectedProject.root}:{}), ...(scopedProfile ? { profile: scopedProfile } : {}) },
+            : {
+                source: "dashboard",
+                ...(selectedProject ? { cwd: createdWorktree || selectedProject.root } : {}),
+                ...((activeWorkMode || (selectedProject ? "direct" : "")) ? { workspace_mode: activeWorkMode || "direct" } : {}),
+                ...(scopedProfile ? { profile: scopedProfile } : {}),
+              },
         );
         if (!live) return;
+        if (resume) {
+          const cwd = result.info?.cwd || "";
+          setResumedWorktree(/[\\/]workspace-data[\\/]coding-runs[\\/][a-f0-9]{32}$/i.test(cwd) ? cwd : "");
+        } else if (
+          createdWorktree &&
+          (result.info?.cwd || "").replace(/\\/g, "/").toLowerCase() !== createdWorktree.replace(/\\/g, "/").toLowerCase()
+        ) {
+          throw new Error("The gateway could not open the project worktree.");
+        }
         sessionRef.current = result.session_id;
         const chatKey=result.stored_session_id??result.info?.stored_session_id??resume;
         if(!chatKey)throw new Error("The chat did not return a persistent identity");
@@ -446,7 +718,19 @@ export default function ConversationPage({ isActive = true }: { isActive?: boole
           }
         }));
         setCurrentModel(result.info?.model ?? "");
-        setMessages(historyMessages(result.messages));
+        const baseMessages = historyMessages(result.messages);
+        if (result.running && result.inflight?.assistant) {
+          const last = baseMessages[baseMessages.length - 1];
+          if (last?.role === "assistant") {
+            last.text = result.inflight.assistant;
+          } else {
+            baseMessages.push({ role: "assistant", text: result.inflight.assistant });
+          }
+        }
+        setMessages(baseMessages);
+        turnStartedAtRef.current = result.running ? (result.turn_started_at ? result.turn_started_at * 1000 : Date.now()) : null;
+        setBusy(Boolean(result.running));
+        setLiveStatus(result.running && result.status ? result.status : "");
         setReady(true);
         // Hydrate pending approvals on connect/resume
         client.request<{ approvals?: Array<Record<string, unknown>> }>("approval.pending", { session_id: result.session_id })
@@ -470,13 +754,29 @@ export default function ConversationPage({ isActive = true }: { isActive?: boole
     })();
     return () => {
       live = false;
-      offDelta(); offReasoning(); offToolStart(); offToolComplete(); offComplete(); offError(); offInfo(); offTitle();
-      offGoal();
+      offStart(); offDelta(); offReasoning(); offToolStart(); offToolComplete(); offComplete(); offError(); offInfo(); offTitle();
+      offGoal(); offUser(); offSessionsChanged(); offProjectsChanged();
       offApprovalReq(); offApprovalExpire(); offClarifyReq(); offClarifyExpire();
       client.close();
       if (clientRef.current === client) clientRef.current = null;
     };
-  }, [resume, revision, scopedProfile, hasActivated,projectId]);
+  }, [resume, revision, scopedProfile, hasActivated, projectId, createdWorktree, activeWorkMode]);
+
+  useEffect(() => {
+    if (!busy) {
+      setElapsedSeconds(0);
+      return;
+    }
+    if (turnStartedAtRef.current === null) turnStartedAtRef.current = Date.now();
+    const updateElapsed = () => {
+      if (turnStartedAtRef.current !== null) {
+        setElapsedSeconds(Math.max(0, Math.floor((Date.now() - turnStartedAtRef.current) / 1000)));
+      }
+    };
+    updateElapsed();
+    const timer = window.setInterval(updateElapsed, 1000);
+    return () => window.clearInterval(timer);
+  }, [busy]);
 
   useEffect(() => {
     if (messages.length || busy || pendingApproval || pendingClarify) {
@@ -490,9 +790,14 @@ export default function ConversationPage({ isActive = true }: { isActive?: boole
     artifactRequest.current++;setArtifactProblem(null);setSelectedArtifactPath(null);
     setConversationModeOpen(false);setStoredSessionId("");setRecordVoice(undefined);setGoalNotice("");
     speechRef.current?.cancel();speechRef.current=null;dictationPending.current=false;
-    setParams({});
+    setWorktree("");
+    setWorkMode("");
+    setParams(projectId !== "library" ? { project: projectId } : {});
     setMessages([]);
     setError("");
+    setLiveStatus("");
+    turnStartedAtRef.current = null;
+    setElapsedSeconds(0);
     setPendingApproval(null);
     setPendingClarify(null);
     setClarifyAnswer("");
@@ -500,7 +805,7 @@ export default function ConversationPage({ isActive = true }: { isActive?: boole
     setBusy(false);
     setAttachment(null);
     setRevision((value) => value + 1);
-  }, [setParams]);
+  }, [projectId, setParams]);
 
   const handleRespondApproval = useCallback(async (choice: string) => {
     if (!pendingApproval || !clientRef.current || !sessionRef.current) return;
@@ -692,25 +997,30 @@ export default function ConversationPage({ isActive = true }: { isActive?: boole
     setDraft("");
     setAttachment(null);
     setError("");
+    turnStartedAtRef.current = Date.now();
+    setElapsedSeconds(0);
     setBusy(true);
-    setMessages((current) => [...current, { role: "user", text: [text, ...attachments.map(file=>`📎 ${file.name}`)].filter(Boolean).join("\n") }]);
+    const visibleUserText = [text, ...attachments.map(file=>`📎 ${file.name}`)].filter(Boolean).join("\n");
+    setMessages((current) => [...current, { role: "user", text: visibleUserText }]);
     try {
-      await clientRef.current.request("prompt.submit", { session_id: sessionRef.current, text: prompt });
+      await clientRef.current.request("prompt.submit", { session_id: sessionRef.current, text: prompt, display_text: visibleUserText });
     } catch (cause) {
       setBusy(false);
       setError(cause instanceof Error ? cause.message : "Message could not be sent.");
     }
-  }, [draft, attachments, busy, ready,projectId,scopedProfile]);
+  }, [draft, attachments, busy, ready,projectId,scopedProfile,worktree]);
 
   const handleConversationMessage = useCallback(async (text: string) => {
     if (!text.trim() || !clientRef.current || !sessionRef.current) return;
     setError("");
+    turnStartedAtRef.current = Date.now();
+    setElapsedSeconds(0);
     setBusy(true);
     setMessages((current) => [...current, { role: "user", text }]);
     try {
       const evidence=await workspaceApi.context(text.slice(0,2000),projectId,scopedProfile??"");
       setCitations(evidence.citations);
-      await clientRef.current.request("prompt.submit", { session_id: sessionRef.current, text:[text,evidence.context].filter(Boolean).join("\n\n") });
+      await clientRef.current.request("prompt.submit", { session_id: sessionRef.current, text:[text,evidence.context].filter(Boolean).join("\n\n"), display_text: text });
     } catch (cause) {
       setBusy(false);
       setError(cause instanceof Error ? cause.message : "Message could not be sent.");
@@ -738,21 +1048,214 @@ export default function ConversationPage({ isActive = true }: { isActive?: boole
     }catch(error){if(sessionRef.current===expected)setBusy(false);throw error;}
   },[]);
 
+  const refreshVscodeBridge = useCallback(async () => {
+    try {
+      const [statusRes, diffRes] = await Promise.all([
+        fetchJSON<{ connected?: boolean; auto_accept?: boolean }>("/api/vscode/status"),
+        fetchJSON<{ changes?: VscodeReviewChange[]; auto_accept?: boolean }>("/api/vscode/diff-changes"),
+      ]);
+      setVscodeConnected(Boolean(statusRes?.connected));
+      const nextAuto = typeof diffRes?.auto_accept === "boolean"
+        ? diffRes.auto_accept
+        : Boolean(statusRes?.auto_accept);
+      setVscodeAutoAccept(nextAuto);
+      if (Array.isArray(diffRes?.changes)) {
+        setVscodeReviewChanges(diffRes.changes);
+      }
+    } catch {
+      // Optional VS Code bridge; keep previous state quietly on transient poll error.
+    }
+  }, []);
+
+  useEffect(() => {
+    void refreshVscodeBridge();
+    const timer = window.setInterval(() => {
+      if (document.visibilityState !== "hidden") {
+        void refreshVscodeBridge();
+      }
+    }, 4000);
+    const onFocus = () => {
+      void refreshVscodeBridge();
+    };
+    window.addEventListener("focus", onFocus);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("focus", onFocus);
+    };
+  }, [refreshVscodeBridge, ready, busy]);
+
+  useEffect(() => {
+    const client = clientRef.current;
+    if (!ready || !client) return;
+    return client.on<{ changes?: VscodeReviewChange[]; auto_accept?: boolean }>("vscode.diff.changed", (event) => {
+      const payload = event.payload ?? {};
+      if (Array.isArray(payload.changes)) {
+        setVscodeReviewChanges(payload.changes);
+      }
+      if (typeof payload.auto_accept === "boolean") {
+        setVscodeAutoAccept(payload.auto_accept);
+      }
+    });
+  }, [ready]);
+
+  const toggleVscodeAutoAccept = useCallback(async () => {
+    const next = !vscodeAutoAccept;
+    setVscodeAutoAccept(next);
+    try {
+      const res = await fetchJSON<{ auto_accept?: boolean; changes?: VscodeReviewChange[] }>("/api/vscode/review-policy", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ auto_accept: next }),
+      });
+      if (typeof res?.auto_accept === "boolean") setVscodeAutoAccept(res.auto_accept);
+      if (Array.isArray(res?.changes)) setVscodeReviewChanges(res.changes);
+    } catch (cause) {
+      setVscodeAutoAccept(!next);
+      setError(cause instanceof Error ? cause.message : "Could not update VS Code review policy.");
+    }
+  }, [vscodeAutoAccept]);
+
+  const viewVscodeDiff = useCallback(async (filePath: string) => {
+    setVscodeBusyPath(filePath);
+    try {
+      const res = await fetchJSON<{ ok?: boolean; error?: string }>("/api/vscode/diff-open", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ path: filePath }),
+      });
+      if (res && res.ok === false && res.error) {
+        setError(res.error);
+      }
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not open diff in VS Code.");
+    } finally {
+      setVscodeBusyPath(null);
+    }
+  }, []);
+
+  const resolveVscodeDiff = useCallback(
+    async (action: "accept" | "reject" | "accept_all" | "reject_all", filePath?: string) => {
+      setVscodeBusyPath(filePath || "__all__");
+      try {
+        const res = await fetchJSON<{ changes?: VscodeReviewChange[] }>("/api/vscode/diff-resolve", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action, ...(filePath ? { path: filePath } : {}) }),
+        });
+        if (Array.isArray(res?.changes)) {
+          setVscodeReviewChanges(res.changes);
+        } else {
+          await refreshVscodeBridge();
+        }
+      } catch (cause) {
+        setError(cause instanceof Error ? cause.message : "Could not apply VS Code diff action.");
+      } finally {
+        setVscodeBusyPath(null);
+      }
+    },
+    [refreshVscodeBridge],
+  );
+
+  useEffect(() => {
+    const client = clientRef.current;
+    const sid = sessionRef.current;
+    if (!ready || !client || !sid) return;
+    let live = true;
+    void client
+      .request<{ value?: string }>("config.get", { key: "reasoning", session_id: sid })
+      .then((res) => {
+        if (!live || !res?.value) return;
+        const v = String(res.value).trim().toLowerCase();
+        if (v === "none" || v === "low" || v === "medium" || v === "high" || v === "minimal" || v === "xhigh" || v === "max" || v === "ultra") {
+          setReasoningEffort(v);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [ready, storedSessionId]);
+
+  const updateReasoningEffort = useCallback(async (nextEffort: string) => {
+    const prev = reasoningEffort;
+    setReasoningEffort(nextEffort);
+    const client = clientRef.current;
+    const sid = sessionRef.current;
+    if (!client || !sid) return;
+    try {
+      await client.request("config.set", {
+        key: "reasoning",
+        value: nextEffort,
+        session_id: sid,
+      });
+    } catch (cause) {
+      setReasoningEffort(prev);
+      setError(cause instanceof Error ? cause.message : "Could not update thinking depth.");
+    }
+  }, [reasoningEffort]);
+
   const isEmpty = messages.length === 0;
   return <div className="indra-conversation indra-conversation--welcome flex min-h-0 flex-1 gap-5 font-sans text-[#20242a]">
-    <aside className={`hidden shrink-0 flex-col rounded-2xl border border-[#e7e8e9] bg-white p-3 lg:flex ${sidebarOpen ? "" : "indra-sidebar-collapsed"}`}>
+    <aside className={`indra-sidebar hidden shrink-0 flex-col lg:flex ${sidebarOpen ? "" : "indra-sidebar-collapsed"}`}>
       <div className="indra-sidebar-header">
-        {sidebarOpen && <button onClick={newChat} className="flex items-center gap-2 rounded-xl px-3 py-3 text-left font-semibold hover:bg-[#f3f4f4]"><MessageSquarePlus size={18} /> New chat</button>}
-        <button type="button" aria-label={sidebarOpen ? "Collapse sidebar" : "Expand sidebar"} aria-expanded={sidebarOpen} onClick={() => setSidebarOpen((value) => !value)} className="indra-sidebar-toggle">{sidebarOpen ? <ChevronLeft size={18} /> : <ChevronRight size={18} />}</button>
+        {sidebarOpen && (
+          <button type="button" onClick={newChat} className="indra-sidebar-new">
+            <MessageSquarePlus size={16} aria-hidden="true" />
+            <span>New chat</span>
+          </button>
+        )}
+        <button
+          type="button"
+          aria-label={sidebarOpen ? "Collapse sidebar" : "Expand sidebar"}
+          aria-expanded={sidebarOpen}
+          title={sidebarOpen ? "Collapse sidebar" : "Expand sidebar"}
+          onClick={() => setSidebarOpen((value) => !value)}
+          className="indra-sidebar-toggle"
+        >
+          {sidebarOpen ? <ChevronLeft size={16} /> : <ChevronRight size={16} />}
+        </button>
       </div>
-      {sidebarOpen && <>
-      <div className="mt-3 min-h-0 flex-1 overflow-auto">
-        <ProjectPane selected={projectId} onSelect={(project:Project|null)=>{if(sessionRef.current)void clientRef.current?.request("session.interrupt",{session_id:sessionRef.current}).catch(()=>{});newChat();setCitations([]);setParams(project?{project:project.id}:{});}}/>
-        <ProjectGoalPanel gateway={ready?clientRef.current:null} session={ready?sessionRef.current:""} active={isActive} onControl={controlGoal}/>
-        <ChatSessionList activeSessionId={resume} profile={scopedProfile} onNewChat={newChat} />
-        <ArtifactsListCard onSelectArtifact={(p) => void openArtifact(p)} className="mb-3" />
-      </div>
-      </>}
+      {sidebarOpen && (
+        <div className="indra-sidebar-body">
+          <div className="indra-sidebar-top">
+            <ProjectPane
+              selected={projectId}
+              onSelect={(project: Project | null) => {
+                if (sessionRef.current) {
+                  void clientRef.current?.request("session.interrupt", { session_id: sessionRef.current }).catch(() => {});
+                }
+                newChat();
+                setCitations([]);
+                setParams(project ? { project: project.id } : {});
+              }}
+            />
+            <ProjectGoalPanel
+              gateway={ready ? clientRef.current : null}
+              session={ready ? sessionRef.current : ""}
+              active={isActive}
+              onControl={controlGoal}
+            />
+          </div>
+          <div className="indra-sidebar-sessions">
+            <ChatSessionList
+              activeSessionId={resume}
+              profile={scopedProfile}
+              workspaceRoot={selectedProjectRoot || undefined}
+              libraryOnly={projectId === "library"}
+              waitForWorkspace={projectId !== "library" && !selectedProjectRoot}
+              onNewChat={newChat}
+              className="indra-sidebar-session-list"
+            />
+          </div>
+          <div className="indra-sidebar-footer">
+            <ArtifactsListCard
+              onSelectArtifact={(p) => void openArtifact(p)}
+              defaultOpen={false}
+              compact
+            />
+          </div>
+        </div>
+      )}
     </aside>
     <section className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-2xl border border-[#e7e8e9] bg-white">
       <header className="flex items-center justify-between border-b border-[#eceeef] px-5 py-4">
@@ -767,8 +1270,8 @@ export default function ConversationPage({ isActive = true }: { isActive?: boole
             onClick={() => setServerSettingsOpen(true)}
             className={`flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold shadow-sm transition-all ${
               serverStatus?.connected
-                ? "border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100"
-                : "border-rose-200 bg-rose-50 text-rose-800 hover:bg-rose-100"
+                ? "border-emerald-200 bg-card text-card-foreground hover:bg-muted"
+                : "border-rose-200 bg-card text-card-foreground hover:bg-muted"
             }`}
             title="Configure GPU Server & Context Window (1-Click)"
           >
@@ -778,7 +1281,7 @@ export default function ConversationPage({ isActive = true }: { isActive?: boole
               }`}
             />
             <span>{serverStatus?.connection_kind === "cloud" && serverStatus.connected ? "Cloud provider configured" : serverStatus?.connected ? `Local inference ready (${serverStatus.latency_ms ?? 0}ms)` : "Check model connection"}</span>
-            <span className="rounded bg-black/5 px-1 py-0.2 font-mono text-[10px] font-bold">
+            <span className="rounded bg-muted px-1 py-0.2 font-mono text-[10px] font-bold">
               {serverStatus?.context_length ? `${Math.round(serverStatus.context_length / 1024)}K` : "16K"}
             </span>
           </button>
@@ -786,30 +1289,30 @@ export default function ConversationPage({ isActive = true }: { isActive?: boole
           <button
             type="button"
             onClick={() => setServerSettingsOpen(true)}
-            className="flex items-center gap-1.5 rounded-lg border border-[#e4e6e8] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#181C22] shadow-sm hover:bg-slate-50 transition-all"
+            className="flex items-center gap-1.5 rounded-lg border border-border bg-card px-2.5 py-1.5 text-xs font-semibold text-card-foreground shadow-sm hover:bg-muted transition-all"
             title="Open Server & AI Settings"
           >
-            <Settings size={14} className="text-slate-600" />
+            <Settings size={14} className="text-muted-foreground" />
             <span>Settings</span>
           </button>
 
           <button
             type="button"
             onClick={() => setSelectedArtifactPath("outputs/test_docs/rich_test_deck.pptx")}
-            className="flex items-center gap-1.5 rounded-lg border border-[#e4e6e8] bg-white px-3 py-1.5 text-xs font-semibold text-[#181C22] shadow-sm hover:border-sky-500/50 hover:bg-sky-50 transition-all"
+            className="flex items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-semibold text-card-foreground shadow-sm hover:border-sky-500/50 hover:bg-muted transition-all"
             title="Inspect latest artifact"
           >
             <Sparkles size={14} className="text-sky-500" />
             <span>Artifacts</span>
           </button>
-          <button onClick={newChat} className="rounded-lg border border-[#e4e6e8] px-3 py-1.5 text-sm hover:bg-slate-50 transition-all">
+          <button onClick={newChat} className="rounded-lg border border-[#e4e6e8] px-3 py-1.5 text-sm hover:bg-muted transition-all">
             New chat
           </button>
         </div>
       </header>
       {/* Friendly Offline Notice for Non-Technical Users */}
       {serverStatus && !serverStatus.connected && (
-        <div className="flex items-center justify-between border-b border-amber-200 bg-amber-50/90 px-5 py-2 text-xs text-amber-950">
+        <div className="flex items-center justify-between border-b border-amber-200 bg-card px-5 py-2 text-xs text-card-foreground">
           <div className="flex items-center gap-2">
             <span className="h-2 w-2 rounded-full bg-amber-500 shrink-0" />
             <span>
@@ -819,7 +1322,7 @@ export default function ConversationPage({ isActive = true }: { isActive?: boole
           <button
             type="button"
             onClick={() => setServerSettingsOpen(true)}
-            className="rounded-lg bg-amber-200 px-2.5 py-1 font-bold text-amber-950 shadow-sm hover:bg-amber-300 transition-colors"
+            className="rounded-lg bg-card px-2.5 py-1 font-bold text-card-foreground shadow-sm hover:bg-muted transition-colors"
           >
             Connection settings →
           </button>
@@ -839,15 +1342,18 @@ export default function ConversationPage({ isActive = true }: { isActive?: boole
             <div className="indra-welcome-prompts"><span>Try asking</span>{["Explain this code", "Analyze an image", "Summarize a document", "Help me plan"].map((prompt) => <button key={prompt} type="button" onClick={() => setDraft(prompt)}>{prompt}</button>)}</div>
           </div>}
           {messages.map((message, index) => <div key={index} translate="no" className={message.role === "user" ? "ml-auto max-w-[85%] whitespace-pre-wrap rounded-2xl bg-[#eff1f1] px-4 py-3" : "indra-assistant-message max-w-full leading-relaxed"}>
-            {message.role === "assistant" && <ResponseActivity activity={message.activity} active={busy && index === messages.length - 1 && !message.text.trim()} />}
+            {message.role === "assistant" && <ResponseActivity activity={message.activity} active={busy && index === messages.length - 1 && !message.text.trim()} workedSeconds={message.workedSeconds} liveElapsedSeconds={busy && index === messages.length - 1 ? elapsedSeconds : undefined} />}
+            {message.role === "assistant" && !message.activity?.length && message.workedSeconds !== undefined && !(busy && index === messages.length - 1) && (
+              <div className="mb-1.5 text-xs text-muted-foreground">{formatWorkedDuration(message.workedSeconds)}</div>
+            )}
             {message.role === "assistant" ? message.text && (
               <div className={`indra-response-stream ${busy && index === messages.length - 1 ? "indra-response-stream--active" : ""}`}>
                 <MessageArtifactCards text={message.text} onOpenArtifact={(p) => void openArtifact(p)} />
                 <Markdown content={artifactDisplayText(message.text)} />
               </div>
-            ) : message.text}
+            ) : stripAppendedPromptContext(message.text)}
           </div>)}
-          {busy && !workingStepsVisible && <div className="indra-working-indicator" role="status" aria-live="polite"><span className="indra-working-spinner" aria-hidden="true" /><span>{responseHasText ? "Writing your response…" : "Working on your request…"}</span><span className="indra-working-dots" aria-hidden="true"><i /><i /><i /></span></div>}
+          {busy && !workingStepsVisible && <div className="indra-working-indicator" role="status" aria-live="polite"><span className="indra-working-spinner" aria-hidden="true" /><span>{responseHasText ? "Writing your response…" : "Working on your request…"}{elapsedSeconds > 0 ? ` · ${formatWorkedDuration(elapsedSeconds).replace(/^Worked /, "")}` : ""}</span><span className="indra-working-dots" aria-hidden="true"><i /><i /><i /></span></div>}
           <div ref={bottomRef} />
         </div>
       </div>
@@ -856,22 +1362,22 @@ export default function ConversationPage({ isActive = true }: { isActive?: boole
         {pendingApproval && (
           <div className="indra-action-card indra-action-card--approval" role="alert" aria-live="assertive" data-approval-request-id={pendingApproval.requestId}>
             <div className="flex items-start gap-3">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-500/20 text-amber-700">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-500/20 text-card-foreground">
                 <ShieldAlert size={20} />
               </div>
               <div className="min-w-0 flex-1">
                 <div className="flex items-center justify-between gap-2">
-                  <h3 className="text-sm font-bold text-amber-950">Action Requires Approval</h3>
-                  <span className="rounded-full bg-amber-200/80 px-2 py-0.5 text-[11px] font-bold text-amber-900">
+                  <h3 className="text-sm font-bold text-card-foreground">Action Requires Approval</h3>
+                  <span className="rounded-full bg-card px-2 py-0.5 text-[11px] font-bold text-card-foreground">
                     Security Guard
                   </span>
                 </div>
-                <p className="mt-1 text-xs text-amber-900">
+                <p className="mt-1 text-xs text-card-foreground">
                   {pendingApproval.description || (pendingApproval.tool ? `Agent requested to run ${pendingApproval.tool}.` : "The agent requires user authorization before proceeding:")}
                 </p>
                 {pendingApproval.command && (
                   <div className="indra-action-command-box">
-                    <div className="flex items-center gap-1.5 text-[11px] font-semibold text-amber-800 mb-1">
+                    <div className="flex items-center gap-1.5 text-[11px] font-semibold text-card-foreground mb-1">
                       <Terminal size={13} />
                       <span>Command to execute:</span>
                     </div>
@@ -879,7 +1385,7 @@ export default function ConversationPage({ isActive = true }: { isActive?: boole
                   </div>
                 )}
                 {pendingApproval.reason && (
-                  <p className="mt-2 text-xs text-amber-950 font-medium">
+                  <p className="mt-2 text-xs text-card-foreground font-medium">
                     Note: {pendingApproval.reason}
                   </p>
                 )}
@@ -926,34 +1432,34 @@ export default function ConversationPage({ isActive = true }: { isActive?: boole
         {pendingClarify && (
           <div className="indra-action-card indra-action-card--clarify" role="region" aria-label="Agent question">
             <div className="flex items-start gap-3.5">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-sky-500/20 text-sky-700 shadow-sm">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-sky-500/20 text-card-foreground shadow-sm">
                 <HelpCircle size={22} />
               </div>
               <div className="min-w-0 flex-1">
                 <div className="flex items-center justify-between gap-2 mb-2">
                   <div className="flex items-center gap-2">
-                    <h3 className="text-sm font-bold text-sky-950">Clarification Needed</h3>
+                    <h3 className="text-sm font-bold text-card-foreground">Clarification Needed</h3>
                     {pendingClarify.questions && pendingClarify.questions.length > 1 && (
-                      <span className="rounded-md bg-sky-100 px-2 py-0.5 text-[11px] font-semibold text-sky-800 border border-sky-300">
+                      <span className="rounded-md bg-card px-2 py-0.5 text-[11px] font-semibold text-card-foreground border border-sky-300">
                         {pendingClarify.questions.length} Questions
                       </span>
                     )}
                   </div>
-                  <span className="rounded-full bg-sky-200/90 px-2.5 py-0.5 text-[11px] font-bold text-sky-900 border border-sky-300">
+                  <span className="rounded-full bg-card px-2.5 py-0.5 text-[11px] font-bold text-card-foreground border border-sky-300">
                     Input Required
                   </span>
                 </div>
 
                 {/* Prominently visible question callout box */}
-                <div className="my-2.5 rounded-xl border border-sky-200 bg-white/95 p-3.5 shadow-sm">
+                <div className="my-2.5 rounded-xl border border-sky-200 bg-card p-3.5 shadow-sm">
                   {pendingClarify.questions && pendingClarify.questions.length > 1 ? (
                     <div className="space-y-3">
                       {pendingClarify.questions.map((q, idx) => (
                         <div key={q.qid} className="border-b border-sky-100 pb-2.5 last:border-b-0 last:pb-0">
-                          <p className="text-xs font-bold uppercase tracking-wider text-sky-700 mb-1">
+                          <p className="text-xs font-bold uppercase tracking-wider text-card-foreground mb-1">
                             Question {idx + 1}
                           </p>
-                          <p className="text-sm font-semibold text-slate-900 leading-relaxed whitespace-pre-wrap">
+                          <p className="text-sm font-semibold text-card-foreground leading-relaxed whitespace-pre-wrap">
                             {q.question}
                           </p>
                           {q.choices && q.choices.length > 0 && (
@@ -974,7 +1480,7 @@ export default function ConversationPage({ isActive = true }: { isActive?: boole
                       ))}
                     </div>
                   ) : (
-                    <p className="text-sm font-bold text-slate-900 leading-relaxed whitespace-pre-wrap">
+                    <p className="text-sm font-bold text-card-foreground leading-relaxed whitespace-pre-wrap">
                       {pendingClarify.question || pendingClarify.questions?.[0]?.question || "The agent is asking for your input to continue:"}
                     </p>
                   )}
@@ -1011,13 +1517,13 @@ export default function ConversationPage({ isActive = true }: { isActive?: boole
                     placeholder="Type custom answer or instructions…"
                     value={clarifyAnswer}
                     onChange={(e) => setClarifyAnswer(e.target.value)}
-                    className="flex-1 rounded-xl border border-sky-300 bg-white px-3.5 py-2 text-xs text-slate-900 placeholder:text-slate-400 focus:border-sky-500 focus:outline-none shadow-sm font-medium"
+                    className="flex-1 rounded-xl border border-sky-300 bg-card px-3.5 py-2 text-xs text-card-foreground placeholder:text-muted-foreground focus:border-sky-500 focus:outline-none shadow-sm font-medium"
                     autoFocus
                   />
                   <button
                     type="submit"
                     disabled={!clarifyAnswer.trim()}
-                    className="flex items-center gap-1.5 rounded-xl bg-sky-600 px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-sky-500 disabled:opacity-40 transition-colors"
+                    className="flex items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-xs font-bold text-primary-foreground shadow-sm hover:underline disabled:opacity-40 transition-colors"
                   >
                     <Send size={13} /> Submit
                   </button>
@@ -1027,6 +1533,11 @@ export default function ConversationPage({ isActive = true }: { isActive?: boole
           </div>
         )}
 
+        {(busy || liveStatus) && (
+          <p role="status" className="mb-2 text-xs text-muted-foreground">
+            {liveStatus || "Working…"}
+          </p>
+        )}
         {error && <p role="alert" className="mb-2 text-sm text-red-600">{error} <button onClick={() => { setError(""); setReady(false); setRevision((value) => value + 1); }} className="underline">Reconnect</button></p>}
         {artifactProblem && <div role="alert" className="mb-2 rounded-lg border border-border bg-card p-3 text-sm text-card-foreground">
           <p>{artifactProblem.message}</p>
@@ -1036,42 +1547,344 @@ export default function ConversationPage({ isActive = true }: { isActive?: boole
           </div>
         </div>}
         <div className="indra-attachment-chips">{attachments.map((file,index)=><span key={`${file.name}-${index}`}><Paperclip size={13}/>{file.name}<button type="button" aria-label={`Remove ${file.name}`} onClick={()=>setAttachments(current=>current.filter((_,i)=>i!==index))}><X size={13}/></button></span>)}</div>
+        {worktree && (
+          <p className="mb-2 break-all text-xs">
+            {activeWorkMode === "direct"
+              ? `Project work directly in ${worktree}. File and command actions still ask for your approval.`
+              : `Project work from the last commit. Changes are saved in ${worktree}`}
+          </p>
+        )}
         {citations.length>0&&<div className="indra-citations" aria-label="Retrieved document sources">{citations.map(c=><span key={c.id}>[{c.id}] {c.filename}</span>)}</div>}
           {attachment && isImageAttachment(attachment) && <p className="mb-2 text-xs text-[#4c5557]">Images are sent to your configured vision route for analysis.</p>}
-        <div className="indra-composer-tools mb-2 flex flex-wrap items-center gap-1.5">
-          <input ref={fileInputRef} type="file" multiple className="hidden" onChange={(event) => { setAttachments(current=>[...current,...Array.from(event.target.files||[])].slice(0,32)); event.target.value = ""; }} />
-          <button type="button" aria-label="Attach file" disabled={!ready || busy} onClick={() => fileInputRef.current?.click()} className="indra-chat-tool"><Paperclip size={16} /> Attach</button>
-          <button
-            type="button"
-            aria-label="Open Conversation Mode"
-            disabled={!ready}
-            onClick={() => {speechRef.current?.cancel();speechRef.current=null;setConversationModeOpen(true);}}
-            className="indra-chat-tool flex items-center gap-1.5 font-medium text-emerald-800 bg-emerald-50/80 border-emerald-200 hover:bg-emerald-100/90 transition-colors shadow-sm"
-            title="Talk with your selected voice model or coding agent"
-          >
-            <Headphones size={15} className="text-emerald-700" />
-            <span>Voice Mode</span>
-            <span className="rounded bg-emerald-200/80 px-1 py-0.2 text-[9px] font-bold text-emerald-900 tracking-wider">LIVE</span>
-          </button>
-          <button type="button" aria-label={recording ? "Stop voice input" : "Start voice input"} disabled={!ready} onClick={toggleVoice} className="indra-chat-tool" title="Record a voice draft; stop to transcribe with your connected speech service.">{recording ? <MicOff size={16} /> : <Mic size={16} />} {recording ? "Stop dictation" : "Dictate"}</button>
-          <label className="indra-chat-tool shrink-0" title="Choose Allow-for-Me permission preset">
-            <span className="text-[11px] uppercase tracking-wider opacity-70">Allow</span>
-            <select
-              aria-label="Allow for me permission mode"
-              value={permissionMode}
-              onChange={(e) => { void updatePermissionMode(e.target.value); }}
-              className="max-w-[140px] bg-transparent text-xs font-semibold outline-none cursor-pointer"
-            >
-              <option value="ask">Ask each time</option>
-              <option value="allow_for_me_session">Session allow</option>
-              <option value="allow_for_me_always">Always allow</option>
-              <option value="deny">Block web</option>
-            </select>
-          </label>
-          <button type="button" aria-label={`Current model: ${currentModel || "Loading model"}. Change model`} disabled={!ready || busy} onClick={() => setModelOpen(true)} className="indra-chat-tool indra-model-button ml-auto max-w-[230px]"><span className="truncate">{currentModel || "Loading model"}</span><ChevronDown size={15} className="shrink-0" /></button>
+        {!vscodeAutoAccept && vscodeReviewChanges.length > 0 && (() => {
+          const entries = vscodeReviewChanges.map((item) => ({
+            item,
+            diff: computeCompactLineDiff(item.original_exists, item.original_content, item.new_content),
+          }));
+          const totalAdded = entries.reduce((sum, e) => sum + e.diff.addedCount, 0);
+          const totalRemoved = entries.reduce((sum, e) => sum + e.diff.removedCount, 0);
+          return (
+            <div className="indra-diff-tray" aria-label="Pending VS Code file changes">
+              <div className={`indra-diff-tray-head ${reviewPanelOpen ? "is-open" : ""}`}>
+                <button
+                  type="button"
+                  aria-expanded={reviewPanelOpen}
+                  onClick={() => setReviewPanelOpen((v) => !v)}
+                  className="indra-diff-tray-toggle"
+                  title="Click to list and inspect modified files"
+                >
+                  {reviewPanelOpen ? (
+                    <ChevronDown size={14} className="shrink-0 opacity-75" />
+                  ) : (
+                    <ChevronRight size={14} className="shrink-0 opacity-75" />
+                  )}
+                  <FileCode size={14} className="shrink-0 opacity-80" aria-hidden="true" />
+                  <span className="truncate">
+                    <strong>{vscodeReviewChanges.length} {vscodeReviewChanges.length === 1 ? "file" : "files"}</strong> changed
+                  </span>
+                  <span className="indra-diff-counts">
+                    <span className="indra-diff-add">+{totalAdded}</span>
+                    <span className="indra-diff-del">-{totalRemoved}</span>
+                  </span>
+                </button>
+                <div className="indra-diff-actions">
+                  <button
+                    type="button"
+                    disabled={vscodeBusyPath !== null}
+                    onClick={() => void resolveVscodeDiff("accept_all")}
+                    className="indra-diff-btn is-accept indra-tip"
+                    data-tip="Accept all pending file edits and clear the review list"
+                  >
+                    Accept All
+                  </button>
+                  <button
+                    type="button"
+                    disabled={vscodeBusyPath !== null}
+                    onClick={() => void resolveVscodeDiff("reject_all")}
+                    className="indra-diff-btn is-revert indra-tip indra-tip-right"
+                    data-tip="Revert all pending file edits back to before Indra edited them"
+                  >
+                    Revert All
+                  </button>
+                </div>
+              </div>
+              {reviewPanelOpen && (
+                <div className="indra-diff-tray-list indra-sidebar-scroll">
+                  {entries.map(({ item, diff }) => {
+                    const maxLines = 40;
+                    const shownLines = diff.lines.slice(0, maxLines);
+                    const rowBusy = vscodeBusyPath === item.path || vscodeBusyPath === "__all__";
+                    const isExpanded = Boolean(expandedDiffPaths[item.path]);
+                    return (
+                      <div key={item.path} className={`indra-diff-row ${isExpanded ? "is-open" : ""}`}>
+                        <div className="indra-diff-head">
+                          <button
+                            type="button"
+                            aria-expanded={isExpanded}
+                            onClick={() =>
+                              setExpandedDiffPaths((prev) => ({ ...prev, [item.path]: !prev[item.path] }))
+                            }
+                            className="indra-diff-file-btn"
+                            title={`${item.path} — click to ${isExpanded ? "hide" : "show"} diff`}
+                          >
+                            {isExpanded ? <ChevronDown size={13} className="shrink-0 opacity-75" /> : <ChevronRight size={13} className="shrink-0 opacity-75" />}
+                            <span className="truncate">{item.file_name}</span>
+                            <span className="indra-diff-counts">
+                              <span className="indra-diff-add">+{diff.addedCount}</span>
+                              <span className="indra-diff-del">-{diff.removedCount}</span>
+                            </span>
+                            {item.is_new_file && (
+                              <span className="rounded px-1.5 py-0.5 text-[10px] font-bold uppercase border border-emerald-500/30 text-emerald-500">
+                                New
+                              </span>
+                            )}
+                          </button>
+                          <div className="indra-diff-actions">
+                            {vscodeConnected && (
+                              <button
+                                type="button"
+                                disabled={rowBusy}
+                                onClick={() => void viewVscodeDiff(item.path)}
+                                className="indra-diff-btn"
+                                title="Open side-by-side diff in VS Code"
+                              >
+                                View in VSC
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              disabled={rowBusy}
+                              onClick={() => void resolveVscodeDiff("accept", item.path)}
+                              className="indra-diff-btn is-accept"
+                              title="Keep this edit and clear it from review"
+                            >
+                              Accept
+                            </button>
+                            <button
+                              type="button"
+                              disabled={rowBusy}
+                              onClick={() => void resolveVscodeDiff("reject", item.path)}
+                              className="indra-diff-btn is-revert"
+                              title="Restore this file to its pre-edit contents"
+                            >
+                              Revert
+                            </button>
+                          </div>
+                        </div>
+                        {isExpanded && shownLines.length > 0 && (
+                          <div className="indra-diff-preview">
+                            {shownLines.map((line, idx) => (
+                              <div
+                                key={idx}
+                                className={`indra-diff-line ${line.kind === "+" ? "is-add" : line.kind === "-" ? "is-del" : "is-ctx"}`}
+                              >
+                                <span className="w-3 shrink-0 select-none opacity-80">{line.kind}</span>
+                                <span className="min-w-0 flex-1">{line.text || " "}</span>
+                              </div>
+                            ))}
+                            {diff.lines.length > maxLines && (
+                              <div className="indra-diff-more">
+                                +{diff.lines.length - maxLines} more lines{vscodeConnected ? " — click View in VSC to inspect full diff" : ""}
+                              </div>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          );
+        })()}
+        <input ref={fileInputRef} type="file" multiple className="hidden" onChange={(event) => { setAttachments(current=>[...current,...Array.from(event.target.files||[])].slice(0,32)); event.target.value = ""; }} />
+        <div className="indra-composer-shell">
+          <div className="indra-composer-top">
+            <textarea
+              aria-label="Message INDRA"
+              placeholder={ready ? "Message INDRA…" : "Connecting to INDRA…"}
+              value={draft}
+              disabled={!ready}
+              rows={2}
+              onChange={(event) => setDraft(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" && !event.shiftKey) {
+                  event.preventDefault();
+                  void send();
+                }
+              }}
+            />
+          </div>
+          <div className="indra-composer-bottom">
+            <div className="indra-composer-left">
+              <button
+                type="button"
+                aria-label="Attach file"
+                disabled={!ready || busy}
+                onClick={() => fileInputRef.current?.click()}
+                className="indra-tool-pill is-icon-only indra-tip indra-tip-left"
+                data-tip="Attach files, code, documents, or images"
+              >
+                <Paperclip size={15} />
+              </button>
+              <label
+                className="indra-tool-pill indra-tip indra-tip-left"
+                data-tip={
+                  projectId === "library"
+                    ? "Personal library chat (web, knowledge & local docs)"
+                    : "Direct in folder edits project files in-place; Isolated Git worktree uses a separate branch"
+                }
+              >
+                <FolderCode size={14} className="shrink-0 opacity-75" aria-hidden="true" />
+                <select
+                  aria-label="Conversation mode"
+                  value={worktree ? "work" : "chat"}
+                  disabled={busy || preparingWork || !ready}
+                  onChange={async (event) => {
+                    if (event.target.value === "chat") {
+                      newChat();
+                      if (projectId !== "library") setParams({ project: projectId });
+                      return;
+                    }
+                    if (projectId === "library") {
+                      setError("Choose a project in the sidebar to start project work.");
+                      return;
+                    }
+                    setError("");
+                    setPreparingWork(true);
+                    try {
+                      const result = await workspaceApi.startWork(projectId, scopedProfile ?? "");
+                      newChat();
+                      setParams({ project: projectId });
+                      setWorkMode(result.mode === "worktree" ? "worktree" : "direct");
+                      setWorktree(result.cwd);
+                    } catch (cause) {
+                      setError(cause instanceof Error ? cause.message : "Could not prepare project work.");
+                    } finally {
+                      setPreparingWork(false);
+                    }
+                  }}
+                >
+                  <option value="chat">{preparingWork ? "Preparing…" : (projectId !== "library" ? "Direct in folder" : "Normal chat")}</option>
+                  {projectId !== "library" && <option value="work">Isolated Git worktree</option>}
+                </select>
+              </label>
+              <label
+                className="indra-tool-pill indra-tip"
+                data-tip="Approval preset: Ask each time, Allow for this session, Always allow, or Block web tools"
+              >
+                <ShieldCheck
+                  size={14}
+                  className={`shrink-0 ${permissionMode === "deny" ? "text-rose-500" : permissionMode === "ask" ? "text-amber-500" : "text-emerald-500"}`}
+                  aria-hidden="true"
+                />
+                <span>Allow ·</span>
+                <select
+                  aria-label="Allow for me permission mode"
+                  value={permissionMode}
+                  onChange={(e) => { void updatePermissionMode(e.target.value); }}
+                >
+                  <option value="ask">Ask</option>
+                  <option value="allow_for_me_session">Session</option>
+                  <option value="allow_for_me_always">Always</option>
+                  <option value="deny">Block web</option>
+                </select>
+              </label>
+              <label
+                className="indra-tool-pill indra-tip"
+                data-tip="Thinking depth: Off (fastest, fewest tokens), Low (balanced), Med, or High (deep reasoning)"
+              >
+                <Brain size={14} className="shrink-0 opacity-80" aria-hidden="true" />
+                <span>Think ·</span>
+                <select
+                  aria-label="Thinking depth"
+                  disabled={!ready}
+                  value={reasoningEffort === "minimal" ? "low" : ["none", "low", "medium", "high"].includes(reasoningEffort) ? reasoningEffort : "high"}
+                  onChange={(e) => { void updateReasoningEffort(e.target.value); }}
+                >
+                  <option value="none">Off</option>
+                  <option value="low">Low</option>
+                  <option value="medium">Med</option>
+                  <option value="high">High</option>
+                </select>
+              </label>
+              {vscodeConnected && (
+                <button
+                  type="button"
+                  aria-label={vscodeAutoAccept ? "VS Code edits: Auto-accept enabled" : "VS Code edits: Keep under review"}
+                  onClick={() => void toggleVscodeAutoAccept()}
+                  className={`indra-tool-pill indra-tip ${vscodeAutoAccept ? "is-vsc-auto" : "is-vsc-review"}`}
+                  data-tip={
+                    vscodeAutoAccept
+                      ? "VS Code Auto-accept is ON — file edits apply immediately without review queue. Click to require review."
+                      : "VS Code Review is ON — edits stay queued so you can Inspect, Accept, or Revert diffs in VS Code. Click to auto-accept."
+                  }
+                >
+                  {vscodeAutoAccept ? <CheckCheck size={14} aria-hidden="true" /> : <Eye size={14} aria-hidden="true" />}
+                  <span>{vscodeAutoAccept ? "VSC · Auto" : "VSC · Review"}</span>
+                </button>
+              )}
+              <div className="indra-voice-group" role="group" aria-label="Voice tools">
+                <button
+                  type="button"
+                  aria-label={recording ? "Stop voice input" : "Start voice input"}
+                  disabled={!ready}
+                  onClick={toggleVoice}
+                  className={`indra-voice-seg indra-tip ${recording ? "is-recording" : ""}`}
+                  data-tip={recording ? "Stop dictation & transcribe" : "Dictate message via microphone"}
+                >
+                  {recording ? <MicOff size={15} /> : <Mic size={15} />}
+                </button>
+                <span className="indra-voice-divider" aria-hidden="true" />
+                <button
+                  type="button"
+                  aria-label="Open Conversation Mode"
+                  disabled={!ready}
+                  onClick={() => {
+                    speechRef.current?.cancel();
+                    speechRef.current = null;
+                    setConversationModeOpen(true);
+                  }}
+                  className="indra-voice-seg indra-tip"
+                  data-tip="Voice Mode — live hands-free conversation with Indra"
+                >
+                  <AudioLines size={15} />
+                </button>
+              </div>
+            </div>
+            <div className="indra-composer-right">
+              <button
+                type="button"
+                aria-label={`Current model: ${currentModel || "Loading model"}. Change model`}
+                disabled={!ready || busy}
+                onClick={() => setModelOpen(true)}
+                className="indra-tool-pill indra-model-pill indra-tip indra-tip-right"
+                data-tip={`Active model: ${currentModel || "Loading…"} — click to switch models or providers`}
+              >
+                <span className="truncate">{currentModel || "Loading model"}</span>
+                <ChevronDown size={14} className="shrink-0 opacity-75" />
+              </button>
+              <button
+                type="button"
+                aria-label={busy ? "Stop response" : "Send message"}
+                disabled={!ready || (!busy && !draft.trim() && !attachment)}
+                onClick={() => {
+                  if (busy) {
+                    void clientRef.current?.request("session.interrupt", { session_id: sessionRef.current });
+                    setBusy(false);
+                  } else {
+                    void send();
+                  }
+                }}
+                className="indra-composer-send indra-tip indra-tip-right"
+                data-tip={busy ? "Stop current response" : "Send message (Enter)"}
+              >
+                {busy ? <Square size={15} /> : <ArrowUp size={17} />}
+              </button>
+            </div>
+          </div>
         </div>
-        <div className="indra-composer-input flex items-end gap-2 rounded-2xl border border-[#d9dddf] bg-white p-2 shadow-sm"><textarea aria-label="Message INDRA" placeholder={ready ? "Message INDRA…" : "Connecting to INDRA…"} value={draft} disabled={!ready} rows={2} onChange={(event) => setDraft(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); void send(); } }} className="max-h-40 min-h-12 flex-1 resize-none bg-transparent px-3 py-2 outline-none" /><button type="button" aria-label={busy ? "Stop response" : "Send message"} disabled={!ready || (!busy && !draft.trim() && !attachment)} onClick={() => { if (busy) { void clientRef.current?.request("session.interrupt", { session_id: sessionRef.current }); setBusy(false); } else void send(); }} className="rounded-xl bg-[#ebf836] p-3 text-[#161b1e] disabled:opacity-40">{busy ? <Square size={18} /> : <ArrowUp size={18} />}</button></div>
-        <p className="mt-2 text-center text-xs text-[#90969a]">Press Enter to send · Shift+Enter for a new line</p>
+        <p className="mt-2 text-center text-xs text-[#90969a]">Enter to send · Shift+Enter for new line</p>
       </div>
     </section>
     {modelOpen && <ModelPickerDialog loader={options => api.getModelOptions({profile: scopedProfile, refresh: options?.refresh})} alwaysGlobal onApply={applyModel} onClose={() => setModelOpen(false)} />}

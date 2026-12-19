@@ -171,9 +171,29 @@ _HISTORY_REASONING_KEYS = ("reasoning", "reasoning_content", "reasoning_details"
 _HISTORY_ROLES = frozenset({"user", "assistant", "tool", "system"})
 
 
+def _extract_reasoning_text(m: dict) -> str:
+    for key in ("reasoning", "reasoning_content"):
+        val = m.get(key)
+        if isinstance(val, str) and val.strip():
+            return val.strip()
+    rd = m.get("reasoning_details")
+    if isinstance(rd, list):
+        parts: list[str] = []
+        for entry in rd:
+            if not isinstance(entry, dict):
+                continue
+            txt = entry.get("text") or entry.get("summary") or entry.get("content")
+            if isinstance(txt, str) and txt.strip():
+                parts.append(txt.strip())
+        if parts:
+            return "\n\n".join(parts)
+    return ""
+
+
 def _history_to_messages(history: list[dict]) -> list[dict]:
     messages = []
     tool_call_args = {}
+    last_user_ts: Optional[float] = None
     for m in history:
         if not isinstance(m, dict):
             continue
@@ -187,6 +207,10 @@ def _history_to_messages(history: list[dict]) -> list[dict]:
         content_text = _coerce_message_text(m.get("content"))
         if _is_display_hidden_marker(role, content_text):
             continue
+        ts = m.get("timestamp")
+        if role == "user" and isinstance(ts, (int, float)) and ts > 0:
+            last_user_ts = float(ts)
+        reasoning_text = _extract_reasoning_text(m) if role == "assistant" else ""
         if role == "assistant" and m.get("tool_calls"):
             for tc in m["tool_calls"]:
                 fn, tc_id = tc.get("function", {}), tc.get("id", "")
@@ -197,6 +221,12 @@ def _history_to_messages(history: list[dict]) -> list[dict]:
                         args = {}
                     tool_call_args[tc_id] = (fn["name"], args)
             if not content_text.strip():
+                if reasoning_text or any(m.get(key) for key in _HISTORY_REASONING_KEYS):
+                    step_msg: dict[str, Any] = {"role": "assistant", "text": "", "step_only": True}
+                    step_msg.update((key, m[key]) for key in _HISTORY_REASONING_KEYS if m.get(key) is not None)
+                    if reasoning_text and not isinstance(step_msg.get("reasoning"), str):
+                        step_msg["reasoning"] = reasoning_text
+                    messages.append(step_msg)
                 continue
         if role == "tool":
             tc_name, tc_args = tool_call_args.get(m.get("tool_call_id") or "", (None, None))
@@ -206,13 +236,12 @@ def _history_to_messages(history: list[dict]) -> list[dict]:
             messages.append({"role": "tool", "name": name, "context": _tool_ctx(name, args), **({"args": args} if args else {})})
             continue
         # A reasoning-only assistant turn is kept so "Thinking…" still shows after resume/reload.
-        has_reasoning = role == "assistant" and any(m.get(key) for key in _HISTORY_REASONING_KEYS)
+        has_reasoning = role == "assistant" and (bool(reasoning_text) or any(m.get(key) for key in _HISTORY_REASONING_KEYS))
         if not content_text.strip() and not has_reasoning:
             continue
         msg = {"role": role, "text": content_text}
         # Authoring time (Unix seconds) for display.timestamps; display-only.
         # Display-only: never fed back into model context. See #41531.
-        ts = m.get("timestamp")
         if isinstance(ts, (int, float)) and ts > 0:
             msg["timestamp"] = float(ts)
         # Durable row identity (_rows_to_conversation); reactions etc. address persisted messages by it.
@@ -224,6 +253,14 @@ def _history_to_messages(history: list[dict]) -> list[dict]:
             msg.update(text=invocation, display_kind="skill_invocation")
         if role == "assistant":
             msg.update((key, m[key]) for key in _HISTORY_REASONING_KEYS if m.get(key) is not None)
+            if reasoning_text and not isinstance(msg.get("reasoning"), str):
+                msg["reasoning"] = reasoning_text
+            meta = m.get("display_metadata") if isinstance(m.get("display_metadata"), dict) else {}
+            dur_val = meta.get("duration_s")
+            if isinstance(dur_val, (int, float)) and dur_val >= 0:
+                msg["duration_s"] = float(dur_val)
+            elif isinstance(ts, (int, float)) and last_user_ts is not None and 0.5 <= (float(ts) - last_user_ts) <= 7200:
+                msg["duration_s"] = round(float(ts) - last_user_ts, 2)
         # Display-only timeline metadata (model switches, delegation events).
         display_kind = m.get("display_kind") or _legacy_display_kind(role, content_text)
         if display_kind:

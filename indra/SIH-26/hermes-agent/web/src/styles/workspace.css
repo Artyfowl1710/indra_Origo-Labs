@@ -24,10 +24,6 @@
 .origo-wordmark{display:grid;gap:2px;line-height:1.05}.origo-wordmark strong{font-size:23px;font-weight:750}.origo-wordmark small{font-size:8px;letter-spacing:.25em;color:var(--indra-muted);font-weight:650}
 .stitch-avatar,.indra-home-send{color:var(--color-primary-foreground)}
 .indra-app-shell{isolation:isolate;background-image:none!important}.indra-main-frame{position:relative;z-index:1}.stitch-topbar{z-index:40}.indra-home-hero::before{display:none}
-.indra-ambient-city{position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none;color:var(--indra-lime);contain:strict}
-.indra-ambient-city>svg{position:absolute;bottom:0;width:100%;height:29vh;min-height:140px;opacity:.13}
-.indra-city-transit{animation:indra-transit 50s linear infinite}.indra-city-person{animation:indra-walk 25s linear infinite}
-@keyframes indra-transit{to{transform:translateX(1300px)}}@keyframes indra-walk{to{transform:translateX(-140px)}}
 .indra-app-shell :is(.text-text-primary,.text-foreground){color:var(--indra-dark)}
 .indra-app-shell :is(.text-text-secondary,.text-text-tertiary,.text-muted-foreground){color:var(--indra-muted)}
 .indra-app-shell :is([class*='text-slate-9'],[class*='text-slate-8'],[class*='text-gray-9'],[class*='text-gray-8'],[class*='text-[#20242a]'],[class*='text-[#161b1e]']){color:var(--indra-dark)}
@@ -60,7 +56,6 @@
 .indra-citations{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0;color:var(--indra-muted);font-size:11px}.indra-citations span{border:1px solid var(--indra-border);border-radius:8px;padding:5px 8px}
 html[data-theme-name=ember]{color-scheme:dark}
 @media(max-width:760px){.indra-knowledge-metrics{grid-template-columns:1fr}.indra-knowledge-search{flex-direction:column}.indra-project-pane{max-height:260px;overflow:auto}.origo-wordmark strong{font-size:20px}}
-@media(prefers-reduced-motion:reduce){.indra-ambient-city *{animation:none!important}}
 .indra-legacy-home-intro{display:none!important}
 .indra-city-hero{position:relative;isolation:isolate;min-height:620px;border-radius:28px;overflow:hidden;background:#071c20;margin-bottom:26px;border:1px solid rgb(151 231 225 / .18);box-shadow:0 20px 70px rgb(0 0 0 / .12)}
 .indra-city-video,.indra-city-veil{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2}.indra-city-veil{z-index:-1;background:linear-gradient(90deg,rgba(3,18,22,.96),rgba(3,18,22,.83) 36%,rgba(3,18,22,.2) 80%),linear-gradient(0deg,rgba(3,18,22,.55),transparent 40%)}
@@ -127,3 +122,40 @@ html[data-theme-name=ember]{color-scheme:dark}
 .indra-usage-task-table table { width:100%; margin-top:12px; font-size:13px; text-align:left; }
 .indra-usage-task-table th,.indra-usage-task-table td { padding:10px; border-bottom:1px solid var(--indra-border); }
 .indra-app-shell .indra-usage-card { background:var(--indra-white)!important; color:var(--indra-dark); border:1px solid var(--indra-border); border-radius:18px; }
+
+/* Ensure portaled and inline integration, channel, MCP, cron, webhook, skill, and profile modals use active theme surfaces. */
+html:not([data-theme-name="industrial"]):not([data-theme-name="swiss"]) :is([role="dialog"].fixed.inset-0, [role="alertdialog"].fixed.inset-0, .fixed.inset-0) > div[class*="bg-card"],
+html:not([data-theme-name="industrial"]):not([data-theme-name="swiss"]) :is(body > [role="dialog"].inset-0, body > [role="alertdialog"].inset-0) > div,
+html:not([data-theme-name="industrial"]):not([data-theme-name="swiss"]) :is(body > [role="dialog"]:not(.inset-0), body > [role="alertdialog"]:not(.inset-0)) {
+  background-color: var(--card, var(--indra-white));
+  color: var(--card-foreground, var(--indra-dark));
+  border-color: var(--border, var(--indra-border));
+  border-radius: var(--radius, 1rem);
+}
+html:not([data-theme-name="industrial"]):not([data-theme-name="swiss"]) :is(body > [role="dialog"]:not(.inset-0), body > [role="alertdialog"]:not(.inset-0)) {
+  overflow: hidden;
+  padding: 0;
+}
+html:not([data-theme-name="industrial"]):not([data-theme-name="swiss"]) :is(body > [role="dialog"]:not(.inset-0), body > [role="alertdialog"]:not(.inset-0)) > [data-slot="dialog-header"] {
+  border-color: var(--border, var(--indra-border));
+  padding: 1rem 2.75rem 0.9rem 1.25rem;
+}
+html:not([data-theme-name="industrial"]):not([data-theme-name="swiss"]) :is([role="dialog"].fixed, [role="alertdialog"].fixed, .fixed.inset-0 > div[class*="bg-card"]) :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea) {
+  background-color: var(--input, var(--indra-canvas));
+  color: var(--foreground, var(--indra-dark));
+  border-color: var(--border, var(--indra-border));
+}
+html:not([data-theme-name="industrial"]):not([data-theme-name="swiss"]) :is([role="dialog"].fixed, [role="alertdialog"].fixed, .fixed.inset-0 > div[class*="bg-card"]) :is(input, textarea)::placeholder {
+  color: var(--muted-foreground, var(--indra-muted));
+  opacity: 0.85;
+}
+.indra-settings-dialog [class*="bg-white"], .indra-settings-dialog [class*="bg-slate-"] {
+  background-color: var(--card, var(--indra-white)) !important;
+  border-color: var(--border, var(--indra-border)) !important;
+}
+.indra-settings-dialog [class*="text-slate-8"], .indra-settings-dialog [class*="text-slate-9"], .indra-settings-dialog [class*="text-slate-7"] {
+  color: var(--card-foreground, var(--indra-dark)) !important;
+}
+.indra-settings-dialog [class*="text-slate-4"], .indra-settings-dialog [class*="text-slate-5"], .indra-settings-dialog [class*="text-slate-6"] {
+  color: var(--muted-foreground, var(--indra-muted)) !important;
+}

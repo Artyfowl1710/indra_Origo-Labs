@@ -878,7 +878,7 @@ export function ConversationModeModal({
                 state === "processing" &&
                   "h-56 w-56 bg-indigo-400/25 blur-2xl animate-spin duration-1000",
                 state === "muted" && "h-48 w-48 bg-rose-400/10 blur-xl",
-                state === "idle" && "h-48 w-48 bg-slate-300/20 blur-xl",
+                state === "idle" && "h-48 w-48 bg-muted-foreground/20 blur-xl",
               )}
               style={{
                 transform: state === "listening" ? `scale(${1 + voiceVolume * 0.008})` : undefined,
@@ -909,7 +909,7 @@ export function ConversationModeModal({
                 state === "muted" &&
                   "border-rose-200 bg-rose-50/80 shadow-rose-200/40 text-rose-500",
                 state === "idle" &&
-                  "border-slate-300 bg-gradient-to-b from-white to-slate-100 shadow-lg hover:border-slate-400 hover:shadow-xl",
+                  "border-border bg-gradient-to-b from-card to-muted shadow-lg hover:border-primary/50 hover:shadow-xl",
               )}
               style={{
                 transform: state === "listening" ? `scale(${1 + voiceVolume * 0.006})` : undefined,
@@ -949,7 +949,7 @@ export function ConversationModeModal({
                 </div>
               )}
               {state === "idle" && (
-                <div className="flex flex-col items-center gap-1.5 text-slate-700 group-hover:text-foreground transition-colors">
+                <div className="flex flex-col items-center gap-1.5 text-card-foreground group-hover:text-foreground transition-colors">
                   <Mic className="h-10 w-10 sm:h-12 sm:w-12" />
                   <span className="text-[10px] font-mono uppercase tracking-widest font-bold">
                     Tap to Talk
@@ -985,7 +985,7 @@ export function ConversationModeModal({
                       state === "speaking" && "bg-amber-500",
                       state === "processing" && "bg-indigo-500",
                       state === "muted" && "bg-rose-500",
-                      state === "idle" && "bg-slate-400",
+                      state === "idle" && "bg-muted-foreground",
                     )}
                   />
                   <span
@@ -995,7 +995,7 @@ export function ConversationModeModal({
                       state === "speaking" && "bg-amber-500",
                       state === "processing" && "bg-indigo-500",
                       state === "muted" && "bg-rose-500",
-                      state === "idle" && "bg-slate-400",
+                      state === "idle" && "bg-muted-foreground",
                     )}
                   />
                 </span>

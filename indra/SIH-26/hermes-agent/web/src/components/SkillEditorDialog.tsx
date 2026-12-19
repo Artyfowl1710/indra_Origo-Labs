@@ -147,7 +147,7 @@ function EditorBody({
         </DialogDescription>
       </DialogHeader>
 
-      <div className="grid gap-3">
+      <div className="grid gap-3 px-5 py-4">
         {!isEdit && (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="grid gap-1.5">
@@ -195,7 +195,7 @@ function EditorBody({
           </p>
         )}
 
-        <div className="flex items-center justify-end gap-2">
+        <div className="flex items-center justify-end gap-2 border-t border-border pt-3">
           <Button ghost size="sm" onClick={onClose} disabled={saving}>
             Cancel
           </Button>

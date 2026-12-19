@@ -313,6 +313,8 @@ export interface SessionQueryOptions {
   source?: string | null;
   sources?: string[];
   excludeSources?: string[];
+  workspaceRoot?: string;
+  libraryOnly?: boolean;
 }
 
 function normalizeSessionQueryOptions(
@@ -337,6 +339,12 @@ function appendSessionFilters(url: string, options: SessionQueryOptions): string
   }
   if (options.excludeSources && options.excludeSources.length > 0) {
     next = appendQueryParam(next, "exclude_sources", options.excludeSources.join(","));
+  }
+  if (options.workspaceRoot) {
+    next = appendQueryParam(next, "workspace_root", options.workspaceRoot);
+  }
+  if (options.libraryOnly) {
+    next = appendQueryParam(next, "library_only", "1");
   }
   return appendProfileParam(next, options.profile);
 }
@@ -1095,6 +1103,33 @@ export const api = {
         body: JSON.stringify({ hidden }),
       },
     ),
+
+  getVscodeStatus: () =>
+    fetchJSON<{
+      extension_id: string;
+      cli_available: boolean;
+      cli_path: string;
+      installed: boolean;
+      installed_version: string;
+      vsix_available: boolean;
+      vsix_path: string;
+      install_command: string;
+      connected: boolean;
+      client_count: number;
+      extension_version: string;
+      workspace_folders: string[];
+      active_file: { path: string; line: number; language: string } | null;
+      diagnostics_count: number;
+    }>("/api/vscode/status"),
+
+  installVscodeExtension: () =>
+    fetchJSON<{
+      ok: boolean;
+      installed: boolean;
+      extension_id: string;
+      vsix_path: string;
+      output: string;
+    }>("/api/vscode/install", { method: "POST" }),
 
   // Dashboard themes
   getThemes: () =>

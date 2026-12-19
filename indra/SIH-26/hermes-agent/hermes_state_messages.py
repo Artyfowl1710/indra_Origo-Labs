@@ -333,6 +333,32 @@ class SessionMessagesMixin:
             return True
         return self._execute_write(_do)
 
+    def merge_latest_message_metadata(
+        self,
+        session_id: str,
+        *,
+        role: str = "assistant",
+        metadata: Optional[Dict[str, Any]] = None,
+    ) -> bool:
+        """Merge display-only metadata keys into the newest active row of *role*."""
+        if not session_id or not isinstance(metadata, dict) or not metadata:
+            return False
+
+        def _do(conn):
+            row = conn.execute(
+                "SELECT id, display_metadata FROM messages "
+                "WHERE session_id = ? AND role = ? AND active = 1 ORDER BY id DESC LIMIT 1",
+                (session_id, role),
+            ).fetchone()
+            if row is None:
+                return False
+            existing = self._decode_display_metadata(row[1]) or {}
+            existing.update(metadata)
+            conn.execute(_SET_DISPLAY_META_SQL, (self._encode_display_metadata(existing), row[0]))
+            return True
+
+        return self._execute_write(_do)
+
     def _reaction_list(self, meta: Optional[Dict[str, Any]]) -> List[Dict[str, Any]]:
         """Well-formed (dict) reactions stored under ``REACTIONS_METADATA_KEY``."""
         reactions = (meta or {}).get(self.REACTIONS_METADATA_KEY)

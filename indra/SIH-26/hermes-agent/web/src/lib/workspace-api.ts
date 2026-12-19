@@ -177,6 +177,7 @@ export const workspaceApi = {
     fetchJSON<{ text: string }>(
       base + "/projects/" + encodeURIComponent(project) + "/preview?path=" + encodeURIComponent(path),
     ),
+  startWork: (project: string, profile: string) => fetchJSON<{cwd: string; mode?: "worktree" | "direct"}>(memoryPath("/projects/" + encodeURIComponent(project) + "/worktree", profile), json("POST")),
   projects: (profile?: string) => fetchJSON<{ projects: Project[] }>(memoryPath("/projects", profile)),
   grant: (name: string, root: string) => fetchJSON<{ id: string }>(base + "/projects", json("POST", { name, root })),
   revoke: (project: string) => fetchJSON(base + "/projects/" + encodeURIComponent(project), json("DELETE")),

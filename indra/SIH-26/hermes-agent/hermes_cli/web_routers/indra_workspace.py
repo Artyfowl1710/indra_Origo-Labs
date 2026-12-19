@@ -87,17 +87,36 @@ def checked(call, *args):
     except PermissionError as error: raise HTTPException(403,str(error)) from error
     except (ValueError,FileNotFoundError,NotADirectoryError) as error: raise HTTPException(400,str(error)) from error
 
+def _broadcast_projects_changed(action: str, project_root: str = "") -> None:
+    try:
+        from tui_gateway import server as _gw
+        _gw._broadcast_global_event("projects.changed", {"action": action, "root": project_root})
+    except Exception:
+        pass
+
+
 @router.get("/projects")
 def projects(request: Request):
     require_token(request); return {"projects":service(request).projects()}
 
 @router.post("/projects")
 def grant(body: Grant, request: Request):
-    require_token(request); return {"id":checked(service(request).grant, body.name, body.root)}
+    require_token(request)
+    project_id = checked(service(request).grant, body.name, body.root)
+    _broadcast_projects_changed("grant", body.root)
+    return {"id": project_id}
+
+@router.post("/projects/{project}/worktree")
+def start_project_work(project: str, request: Request):
+    require_token(request)
+    return checked(service(request).start_project_mode, project)
 
 @router.delete("/projects/{project}")
 def revoke(project: str,request: Request):
-    require_token(request); checked(service(request).revoke,project); return {"ok":True}
+    require_token(request)
+    checked(service(request).revoke,project)
+    _broadcast_projects_changed("revoke", project)
+    return {"ok":True}
 
 @router.get("/projects/{project}/files")
 def files(project:str,request:Request):

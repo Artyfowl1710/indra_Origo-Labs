@@ -382,7 +382,7 @@ function ProviderGroupCard({
   const keyUrl = apiKeys.find(([, info]) => info.url)?.[1]?.url ?? null;
 
   return (
-    <div className="border border-border">
+    <div className="border-b border-border last:border-b-0">
       {/* Header — always visible */}
       <ListItem
         onClick={() => setExpanded(!expanded)}

@@ -143,7 +143,7 @@ export default function PermissionsPage() {
                   onClick={() => void updatePolicy({ permission_mode: preset.id }, `Permission mode set to ${preset.id}.`)}
                   className={`rounded-md border px-3 py-1.5 text-xs font-semibold ${
                     policy.permission_mode === preset.id
-                      ? "border-emerald-600/70 bg-emerald-600 text-white"
+                      ? "border-emerald-600/70 bg-primary text-primary-foreground"
                       : "border-border bg-muted/50 text-foreground hover:bg-muted"
                   }`}
                 >

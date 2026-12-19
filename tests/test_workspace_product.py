@@ -39,6 +39,60 @@ class WorkspaceProductTests(unittest.TestCase):
         with self.assertRaises(PermissionError): self.service.engine(project)
         with self.assertRaises(PermissionError): self.service.preview(project,"notes.md")
 
+    def test_project_work_isolated_checkout_and_test_repair(self):
+        project = self.service.grant("", str(self.project))
+        for key, error in (("library", ValueError), ("../escape", PermissionError), (project, ValueError)):
+            with self.assertRaises(error):
+                self.service.start_project_work(key)
+
+        def git(*args):
+            subprocess.run(["git", "-C", str(self.project), *args], check=True, capture_output=True)
+
+        git("init")
+        program = self.project / "maths.py"
+        program.write_text("def double(n): return n + 1")
+        (self.project / "test_maths.py").write_text("from maths import double\nassert double(3) == 6")
+        git("add", "maths.py", "test_maths.py")
+        git("-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit", "-m", "Fixture")
+        program.write_text("# uncommitted user edit")
+        checkout = Path(self.service.start_project_work(project)["cwd"])
+        command = [sys.executable, "-B", "test_maths.py"]
+        self.assertNotEqual(subprocess.run(command, cwd=checkout, capture_output=True).returncode, 0)
+        (checkout / "maths.py").write_text("def double(n): return 2 * n")
+        subprocess.run(command, cwd=checkout, check=True)
+        self.assertEqual(program.read_text(), "# uncommitted user edit")
+        self.service.revoke(project)
+        with self.assertRaises(PermissionError):
+            self.service.start_project_work(project)
+
+    def test_project_mode_supports_non_git_direct_and_git_worktree(self):
+        project = self.service.grant("", str(self.project))
+        for key, error in (("library", ValueError), ("../escape", PermissionError)):
+            with self.assertRaises(error):
+                self.service.start_project_mode(key)
+
+        direct = self.service.start_project_mode(project)
+        self.assertEqual(direct["mode"], "direct")
+        self.assertEqual(Path(direct["cwd"]), self.project.resolve())
+
+        def git(*args):
+            subprocess.run(["git", "-C", str(self.project), *args], check=True, capture_output=True)
+
+        git("init")
+        uncommitted = self.service.start_project_mode(project)
+        self.assertEqual(uncommitted["mode"], "direct")
+
+        (self.project / "note.txt").write_text("hello", encoding="utf-8")
+        git("add", "note.txt")
+        git("-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit", "-m", "Init")
+        worktree = self.service.start_project_mode(project)
+        self.assertEqual(worktree["mode"], "worktree")
+        self.assertTrue((Path(worktree["cwd"]) / ".git").exists())
+
+        self.service.revoke(project)
+        with self.assertRaises(PermissionError):
+            self.service.start_project_mode(project)
+
     def test_no_drive_roots_or_relative_grants(self):
         with self.assertRaises(ValueError): self.service.grant("","relative/path")
         with self.assertRaises(ValueError): self.service.grant("",str(self.root.anchor))
