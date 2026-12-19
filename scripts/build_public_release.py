@@ -6,12 +6,23 @@ working user profile, developer venv or inference weights into the release.
 from pathlib import Path
 import os,shutil,json,hashlib,subprocess,zipfile,tempfile
 
+def _resolve_version():
+ env_ver=os.environ.get('INDRA_RELEASE_VERSION','').strip().lstrip('v')
+ if env_ver:return env_ver
+ pkg=ROOT/'origo-desktop/package.json'
+ if pkg.is_file():
+  try:
+   ver=str(json.loads(pkg.read_text(encoding='utf-8')).get('version','')).strip().lstrip('v')
+   if ver:return ver
+  except Exception:pass
+ return '1.8.0-rc.1'
+
 ROOT=Path(__file__).resolve().parents[1]
 PUBLIC=ROOT.parent/'github-ready/indra_Origo-Labs'
 OUT=ROOT.parent/'github-ready/release-assets'
 BUILD=ROOT/'build'
-VERSION='1.8.0-rc.1'
-PAYLOAD=Path(tempfile.gettempdir())/'IndraRelease-1.8.0-rc.1'
+VERSION=_resolve_version()
+PAYLOAD=Path(tempfile.gettempdir())/f'IndraRelease-{VERSION}'
 
 def copytree(src,dst,extra_ignores=()):
  def native(p):return '\\\\?\\'+str(p.resolve()) if os.name=='nt' else str(p)
@@ -21,7 +32,7 @@ def main():
  OUT.mkdir(parents=True,exist_ok=True)
  if PAYLOAD.exists() and any(PAYLOAD.iterdir()):raise RuntimeError('Use a fresh marked temporary candidate directory; stale payloads are not merged')
  PAYLOAD.mkdir(parents=True,exist_ok=True)
- (PAYLOAD/'.indra-build-marker').write_text('origo-labs-indra-1.8.0-rc.1\n')
+ (PAYLOAD/'.indra-build-marker').write_text(f'origo-labs-indra-{VERSION}\n')
  electron=ROOT/'indra/SIH-26/hermes-agent/apps/desktop/node_modules/electron/dist'
  if not (electron/'electron.exe').is_file():raise RuntimeError('Complete Electron distribution required')
  copytree(electron,PAYLOAD)
@@ -83,7 +94,7 @@ VIProductVersion "1.8.0.0"
 VIAddVersionKey "ProductName" "Indra"
 VIAddVersionKey "CompanyName" "Origo Labs"
 VIAddVersionKey "FileDescription" "Indra Windows release candidate installer"
-VIAddVersionKey "FileVersion" "1.8.0-rc.1"
+VIAddVersionKey "FileVersion" "@VERSION@"
 VIAddVersionKey "LegalCopyright" "Origo Labs and respective upstream contributors"
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_LICENSE "@LICENSE@"
@@ -110,7 +121,7 @@ Section "Indra"
   CreateShortcut "$SMPROGRAMS\Origo Labs\Indra.lnk" "$INSTDIR\Indra.exe"
   CreateShortcut "$SMPROGRAMS\Origo Labs\Indra Guide.lnk" "$INSTDIR\resources\app\guide\index.html"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\IndraOrigoLabs" "DisplayName" "Indra · Origo Labs"
-  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\IndraOrigoLabs" "DisplayVersion" "1.8.0-rc.1"
+  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\IndraOrigoLabs" "DisplayVersion" "@VERSION@"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\IndraOrigoLabs" "Publisher" "Origo Labs"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\IndraOrigoLabs" "UninstallString" '"$INSTDIR\Uninstall.exe"'
 SectionEnd
@@ -131,12 +142,14 @@ Section "Uninstall"
   MessageBox MB_ICONSTOP "Installation marker or location did not match. No files were removed."
   finished:
 SectionEnd
-'''.replace('@OUT@',str(installer)).replace('@LICENSE@',str(PUBLIC/'LICENSE')).replace('@PAYLOAD@',str(PAYLOAD)),encoding='utf-8')
+'''.replace('@OUT@',str(installer)).replace('@LICENSE@',str(PUBLIC/'LICENSE')).replace('@PAYLOAD@',str(PAYLOAD)).replace('@VERSION@',VERSION),encoding='utf-8')
  subprocess.run([str(nsis),'/V2',str(spec)],check=True)
  archive=OUT/f'Indra-{VERSION}-windows-x64-portable.zip'
  with zipfile.ZipFile(archive,'w',compression=zipfile.ZIP_DEFLATED,compresslevel=6) as z:
   for p in PAYLOAD.rglob('*'):
    if p.is_file():z.write(p,Path(PAYLOAD.name)/p.relative_to(PAYLOAD))
+ vsix=ROOT/'integrations/vscode-indra/dist/indra-vscode.vsix'
+ if vsix.is_file():shutil.copyfile(vsix,OUT/vsix.name)
  video=ROOT/'deliverables/Indra-real-demo/Indra-real-footage-3min.mp4'
  shutil.copyfile(video,OUT/video.name)
  for name in ['English-voiceover.txt','English-voiceover.srt','EDIT-NOTES.txt']:
