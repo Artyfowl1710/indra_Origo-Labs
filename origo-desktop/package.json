@@ -2,7 +2,7 @@
   "name": "indra-origo",
   "productName": "Indra",
   "author": "Origo Labs",
-  "version": "1.8.0-rc.1",
+  "version": "1.8.0-rc.2",
   "main": "entry.cjs",
   "private": true
 }
