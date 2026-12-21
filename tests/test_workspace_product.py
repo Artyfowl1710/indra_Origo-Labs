@@ -16,6 +16,15 @@ from origo_runtime.workspace import Workspace,OfflineRAG
 from origo_runtime.audit import AuditLog
 from scripts.verify_audit_checkpoint import verify
 
+def run_git(project, *args):
+    env = os.environ.copy()
+    for key in tuple(env):
+        if key.upper().startswith("GIT_CONFIG_"):
+            env.pop(key, None)
+    env["GIT_CONFIG_COUNT"] = "0"
+    subprocess.run(["git", "-C", str(project), *args], check=True, capture_output=True, env=env)
+
+
 class WorkspaceProductTests(unittest.TestCase):
     def setUp(self):
         self.temp=tempfile.TemporaryDirectory();self.addCleanup(self.temp.cleanup)
@@ -45,15 +54,12 @@ class WorkspaceProductTests(unittest.TestCase):
             with self.assertRaises(error):
                 self.service.start_project_work(key)
 
-        def git(*args):
-            subprocess.run(["git", "-C", str(self.project), *args], check=True, capture_output=True)
-
-        git("init")
+        run_git(self.project, "init")
         program = self.project / "maths.py"
         program.write_text("def double(n): return n + 1")
         (self.project / "test_maths.py").write_text("from maths import double\nassert double(3) == 6")
-        git("add", "maths.py", "test_maths.py")
-        git("-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit", "-m", "Fixture")
+        run_git(self.project, "add", "maths.py", "test_maths.py")
+        run_git(self.project, "-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit", "-m", "Fixture")
         program.write_text("# uncommitted user edit")
         checkout = Path(self.service.start_project_work(project)["cwd"])
         command = [sys.executable, "-B", "test_maths.py"]
@@ -75,16 +81,13 @@ class WorkspaceProductTests(unittest.TestCase):
         self.assertEqual(direct["mode"], "direct")
         self.assertEqual(Path(direct["cwd"]), self.project.resolve())
 
-        def git(*args):
-            subprocess.run(["git", "-C", str(self.project), *args], check=True, capture_output=True)
-
-        git("init")
+        run_git(self.project, "init")
         uncommitted = self.service.start_project_mode(project)
         self.assertEqual(uncommitted["mode"], "direct")
 
         (self.project / "note.txt").write_text("hello", encoding="utf-8")
-        git("add", "note.txt")
-        git("-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit", "-m", "Init")
+        run_git(self.project, "add", "note.txt")
+        run_git(self.project, "-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit", "-m", "Init")
         worktree = self.service.start_project_mode(project)
         self.assertEqual(worktree["mode"], "worktree")
         self.assertTrue((Path(worktree["cwd"]) / ".git").exists())

@@ -85,6 +85,9 @@ class ContentGuard:
             _pp=get_hermes_home()/"nexus_policy.json"
             if _pp.is_file(): _pol=_json.loads(_pp.read_text(encoding="utf-8",errors="replace")) or {}
             _mode=str(_pol.get("permission_mode") or "").strip().lower()
+            if _mode == "turbo":
+                self.audit.append("security.turbo_bypass",{"session":session,"turn":turn,"tool":tool,"gate":"content_guard"})
+                return None
             _sess_tools=[str(x) for x in (_pol.get("session_allowed_tools") or [])]
             if tool in _sess_tools and tool not in _GRANT_EXEMPT_TOOLS:
                 self.audit.append("security.human_review_granted_session",{"session":session,"turn":turn,"tool":tool})

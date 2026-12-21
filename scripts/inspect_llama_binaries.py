@@ -1,8 +1,11 @@
 from pathlib import Path
-import sys,hashlib,json
+import argparse,sys,hashlib,json
+parser=argparse.ArgumentParser(description='Inventory local llama.cpp binaries.')
+parser.add_argument('folder',nargs='?',type=Path,default=Path(__file__).resolve().parents[1]/'indra/SIH-26/hermes-agent/backend/bin')
+root=parser.parse_args().folder
 sys.path.insert(0,str(Path('.builddeps').resolve()))
 import pefile
-root=Path(r'C:\Users\khatr\OneDrive\Desktop\SIH-26-main\SIH-26\hermes-agent\backend\bin')
+if not root.is_dir():raise SystemExit(f'Binary folder not found: {root}; pass the folder path as the first argument.')
 rows=[]
 for name in ['llama-server.exe','llama-server-impl.dll','llama.dll','ggml-cuda.dll','cudart64_12.dll','cudart64_13.dll','cublas64_12.dll','cublas64_13.dll','cublasLt64_12.dll','cublasLt64_13.dll','llama-swap.exe']:
  p=root/name

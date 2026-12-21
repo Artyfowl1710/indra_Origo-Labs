@@ -5,7 +5,7 @@ import { fetchJSON } from "@/lib/api";
 import { IndraPanel } from "@/components/IndraSurface";
 
 interface NexusPolicy {
-  permission_mode: "ask" | "allow_for_me_session" | "allow_for_me_always" | "deny";
+  permission_mode: "ask" | "allow_for_me_session" | "allow_for_me_always" | "turbo" | "deny";
   auto_approve_writes: boolean;
   session_allowed_tools: string[];
   persistent_allowed_tools: string[];
@@ -126,6 +126,7 @@ export default function PermissionsPage() {
               <option value="ask">Ask every time (default)</option>
               <option value="allow_for_me_session">Allow for me - This session</option>
               <option value="allow_for_me_always">Allow for me - Saved across restarts</option>
+              <option value="turbo">Turbo - Zero prompts (loop guardrails + audit active)</option>
               <option value="deny">Block agent web access</option>
             </select>
 
@@ -134,6 +135,7 @@ export default function PermissionsPage() {
                 { id: "ask", label: "Ask each time" },
                 { id: "allow_for_me_session", label: "Allow for Me (Session)" },
                 { id: "allow_for_me_always", label: "Always Allow for Me" },
+                { id: "turbo", label: "Turbo (Zero prompts)" },
                 { id: "deny", label: "Block Web" },
               ].map((preset) => (
                 <button

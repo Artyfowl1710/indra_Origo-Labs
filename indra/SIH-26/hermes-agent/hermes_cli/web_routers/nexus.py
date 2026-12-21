@@ -64,16 +64,16 @@ def _load_policy(home: Path) -> dict[str, Any]:
             loaded = json.loads(path.read_text(encoding="utf-8"))
             if isinstance(loaded, dict):
                 data.update({k: v for k, v in loaded.items() if k in default_policy})
-        except Exception:
-            pass
+        except Exception as exc:
+            _log.warning("Failed to parse %s (%s); using default policy.", path, exc)
     try:
         from tools.approval import load_permanent_allowlist
 
         cmd_allow = sorted(str(x) for x in load_permanent_allowlist())
         merged = sorted(set(str(x) for x in (data.get("persistent_allowed_tools") or [])) | set(cmd_allow))
         data["persistent_allowed_tools"] = merged
-    except Exception:
-        pass
+    except Exception as exc:
+        _log.warning("Failed to merge permanent allowlist into policy: %s", exc)
     return data
 
 
@@ -93,8 +93,8 @@ def _default_provider_from_config() -> str:
         ap = str(info.get("active_provider") or "").strip().lower()
         if ap in {"fireworks", "requesty", "openrouter", "local", "hosted"}:
             return ap
-    except Exception:
-        pass
+    except Exception as exc:
+        _log.warning("Could not resolve default Nexus provider from config: %s", exc)
     return "auto"
 
 
@@ -105,7 +105,7 @@ class NexusScheduleReq(BaseModel):
     require_approval: bool = True
     notify_telegram: bool = True
     model_override: str = Field(default="", max_length=160)
-    provider: Literal["auto", "fireworks", "requesty", "openrouter", "local", "hosted"] = "auto"
+    provider: str = Field(default="auto", max_length=64)
     enabled: bool = True
     job_id: Optional[str] = Field(default=None, max_length=64)
 
@@ -127,7 +127,7 @@ class ProofCardReq(BaseModel):
 
 
 class NexusPolicyUpdateReq(BaseModel):
-    permission_mode: Optional[Literal["ask", "allow_for_me_session", "allow_for_me_always", "deny"]] = None
+    permission_mode: Optional[Literal["ask", "allow_for_me_session", "allow_for_me_always", "turbo", "deny"]] = None
     auto_approve_writes: Optional[bool] = None
     revoke_tool: Optional[str] = Field(default=None, max_length=160)
     clear_session_grants: bool = False
@@ -156,8 +156,24 @@ def _read_benchmark_snapshots() -> dict[str, Any]:
                     if k != "lessons"
                 },
             }
-        except Exception:
-            pass
+        except Exception as exc:
+            _log.warning("Failed to load TBench Muse Ember snapshot %s: %s", tb_path, exc)
+    official_tb = outputs_dir / "OFFICIAL_TBENCH_RESULTS.json"
+    if official_tb.is_file():
+        try:
+            raw_off = json.loads(official_tb.read_text(encoding="utf-8"))
+            out["official_tbench"] = {
+                "dataset": raw_off.get("dataset"),
+                "dataset_total_tasks": raw_off.get("dataset_total_tasks"),
+                "harbor_version": raw_off.get("harbor_version"),
+                "stage": raw_off.get("stage"),
+                "provider": raw_off.get("provider"),
+                "model": raw_off.get("model"),
+                "tasks": len(raw_off.get("tasks") or []),
+                "arms": raw_off.get("arms") or {},
+            }
+        except Exception as exc:
+            _log.warning("Failed to load official TBench snapshot %s: %s", official_tb, exc)
     fw_path = outputs_dir / "FIREWORKS_BENCHMARK_REPORT.json"
     if fw_path.is_file():
         try:
@@ -266,12 +282,14 @@ def nexus_telemetry(request: Request):
 def nexus_schedules(request: Request):
     require_token(request)
     _ensure_paths()
-    from agent.nexus_scheduler import list_nexus_runs, list_schedules
+    from agent.nexus_scheduler import collect_live_evidence_and_sessions, list_nexus_runs, list_schedules
 
     db = _nexus_db_path(request)
+    live_ctx = collect_live_evidence_and_sessions(db_path=db)
     return {
         "schedules": list_schedules(db_path=db),
         "recent_runs": list_nexus_runs(limit=15, db_path=db),
+        "evidence_records": live_ctx["evidence_records"],
     }
 
 
@@ -307,7 +325,7 @@ async def nexus_run_now(
 ):
     require_token(request)
     _ensure_paths()
-    from agent.fireworks_nexus import FireworksNexusClient, resolve_nexus_target
+    from agent.fireworks_nexus import FireworksNexusClient, is_loopback_base_url, resolve_nexus_target
     from agent.nexus_scheduler import get_schedule, run_schedule_now
 
     db = _nexus_db_path(request)
@@ -315,21 +333,21 @@ async def nexus_run_now(
     if not sched:
         raise HTTPException(404, f"Schedule {job_id!r} not found.")
 
-    prov = str(sched.get("provider") or "auto")
-    if prov == "auto":
-        prov = _default_provider_from_config()
-    mod = str(sched.get("model_override") or "") or None
+    prov = str(sched.get("provider") or "auto").strip().lower() or "auto"
+    mod = str(sched.get("model_override") or "").strip() or None
     use_mock = bool(mock)
+    resolved = resolve_nexus_target(provider=prov, model_override=mod)
+    is_local_target = is_loopback_base_url(resolved.get("base_url"))
     if not use_mock:
-        resolved = resolve_nexus_target(provider=prov, model_override=mod)
-        if resolved["provider"] != "local" and (not resolved.get("api_key") or not resolved.get("model")):
+        if (not is_local_target and not resolved.get("api_key")) or not resolved.get("model") or not resolved.get("base_url"):
             use_mock = True
 
     transport = _demo_mock_transport() if use_mock else None
     client = FireworksNexusClient(
-        provider=prov,
-        model=mod or ("offline-demo-model" if use_mock else None),
-        api_key="demo-mock-key" if use_mock else None,
+        provider=resolved["provider"] if not use_mock else prov,
+        base_url=resolved.get("base_url") or None,
+        model=(resolved.get("model") or mod) if not use_mock else (mod or "offline-demo-model"),
+        api_key="demo-mock-key" if use_mock else (resolved.get("api_key") or ""),
         db_path=db,
         is_mock=use_mock,
         http_transport=transport,
@@ -391,7 +409,7 @@ def failure_museum_list(request: Request, limit: int = Query(default=50, ge=1, l
 def proof_card_generate(body: ProofCardReq, request: Request):
     require_token(request)
     _ensure_paths()
-    from agent.nexus_scheduler import get_nexus_telemetry_dashboard, list_nexus_runs
+    from agent.nexus_scheduler import collect_live_evidence_and_sessions, get_nexus_telemetry_dashboard, list_nexus_runs
 
     db = _nexus_db_path(request)
     runs = list_nexus_runs(limit=30, db_path=db)
@@ -399,6 +417,35 @@ def proof_card_generate(body: ProofCardReq, request: Request):
         match = next((r for r in runs if r.get("run_id") == body.run_id), None)
         if match and isinstance(match.get("proof_card"), dict) and match["proof_card"].get("sha256_receipt"):
             return match["proof_card"]
+    live_run = next((r for r in runs if not int(r.get("is_mock") or 0) and isinstance(r.get("proof_card"), dict) and r["proof_card"].get("sha256_receipt")), None)
+    if live_run is not None:
+        return live_run["proof_card"]
+    live_ctx = collect_live_evidence_and_sessions(db_path=db)
+    ev_list = live_ctx.get("evidence_records") or []
+    sess_sum = live_ctx.get("live_sessions_summary") or {}
+    if ev_list:
+        latest_ev = ev_list[0]
+        card = _fallback_build_proof_card(
+            run_id=latest_ev["session_id"],
+            task_title=body.task_title or f"Live Session Evidence ({latest_ev['session_id']})",
+            verdict="VERIFIED" if latest_ev["exists_on_disk"] > 0 else "ABSTAIN",
+            confidence="MEDIUM" if latest_ev["exists_on_disk"] > 0 else "LOW",
+            tests_passed=latest_ev["exists_on_disk"],
+            tests_total=latest_ev["changed_count"],
+            tokens_per_sec=0.0,
+            ttft_ms=0.0,
+            cost_usd=0.0,
+            savings_usd=0.0,
+            mistakes_prevented=0,
+            rbac_leaks_blocked=0,
+            workspace=Path(latest_ev["root"]) if latest_ev.get("root") and Path(latest_ev["root"]).is_dir() else REPO_ROOT,
+        )
+        card["execution_mode"] = "Live Session Evidence"
+        card["is_mock"] = False
+        card["changed_files"] = latest_ev["changed_paths"]
+        card["session_tool_calls"] = int(sess_sum.get("total_tool_calls") or 0)
+        card["cache_hit_ratio"] = float(sess_sum.get("cache_hit_ratio") or 0.0)
+        return card
     if runs and isinstance(runs[0].get("proof_card"), dict) and runs[0]["proof_card"].get("sha256_receipt"):
         return runs[0]["proof_card"]
     tel = get_nexus_telemetry_dashboard(db_path=db)
@@ -440,7 +487,7 @@ def _sync_approval_runtime(mode: str, *, session_tool: str = "", always_tool: st
         fallback_reason = f"tui_gateway session enumeration failed ({type(exc).__name__}); synced dashboard-default only"
         _log.warning("_sync_approval_runtime fallback to dashboard-default only: %s", exc)
 
-    if mode in {"allow_for_me_session", "allow_for_me_always"}:
+    if mode in {"allow_for_me_session", "allow_for_me_always", "turbo"}:
         for sk in live_keys:
             _app_mod.enable_session_yolo(sk)
     elif mode in {"ask", "deny"}:
@@ -504,8 +551,8 @@ def rag_acl_upsert(body: RagAclRuleReq, request: Request):
         raise HTTPException(422, str(exc)) from exc
     try:
         ws.audit.append("rag.acl_updated", {"project": body.project, **rule})
-    except Exception:
-        pass
+    except Exception as exc:
+        _log.warning("Failed to append rag.acl_updated audit event: %s", exc)
     stats = engine.acl_stats() if hasattr(engine, "acl_stats") else {}
     return {"status": "saved", "rule": rule, "rules": engine.acl_rules(), "stats": stats}
 
@@ -524,8 +571,8 @@ def rag_acl_delete(
         raise HTTPException(422, str(exc)) from exc
     try:
         ws.audit.append("rag.acl_deleted", {"project": project, "path_prefix": path_prefix, "deleted": deleted})
-    except Exception:
-        pass
+    except Exception as exc:
+        _log.warning("Failed to append rag.acl_deleted audit event: %s", exc)
     stats = engine.acl_stats() if hasattr(engine, "acl_stats") else {}
     return {"deleted": bool(deleted), "rules": engine.acl_rules(), "stats": stats}
 
@@ -553,16 +600,25 @@ def update_nexus_policy(body: NexusPolicyUpdateReq, request: Request):
             with _profile_scope(profile):
                 cfg = load_config()
                 approvals = dict(cfg.get("approvals") or {})
-                if body.permission_mode == "allow_for_me_always":
+                if body.permission_mode == "turbo":
+                    approvals["mode"] = "off"
+                elif body.permission_mode in {"allow_for_me_always", "allow_for_me_session"}:
                     approvals["mode"] = "smart"
-                elif body.permission_mode == "ask":
-                    approvals["mode"] = "manual"
-                elif body.permission_mode == "deny":
+                elif body.permission_mode in {"ask", "deny"}:
                     approvals["mode"] = "manual"
                 cfg["approvals"] = approvals
                 save_config(cfg)
-        except Exception:
-            pass
+        except Exception as exc:
+            _log.warning("Failed to sync approvals.mode for permission_mode=%s: %s", body.permission_mode, exc)
+        try:
+            from origo_runtime.audit import AuditLog
+
+            AuditLog(home).append(
+                "security.permission_mode_changed",
+                {"permission_mode": body.permission_mode, "source": "api.nexus.policy"},
+            )
+        except Exception as exc:
+            _log.warning("Failed to append security.permission_mode_changed audit event: %s", exc)
 
     if body.auto_approve_writes is not None:
         policy["auto_approve_writes"] = bool(body.auto_approve_writes)

@@ -79,17 +79,17 @@ Thumbs.db
 
 **An agent workstation that turns a project goal into inspectable work: files, tests, approval decisions and a verifiable handoff.**
 
-Indra is an Origo Labs product: a local-first agent workstation for scoped projects, knowledge workflows, model routing, verifiable goals and user-controlled phone access.
+Built on an existing local-first SIH agent foundation. This submission focuses on the desktop workbench, scoped project/knowledge workflow, model routing, verifiable goal completion and phone control developed and refined during the hackathon. [What is new, what is inherited](HACKATHON.md).
 
 ![Indra workbench](docs/media/hero.webp)
 
-[Download Windows release candidate](https://github.com/Artyfowl1710/indra_Origo-Labs/releases/tag/v1.8.0-rc.1) · [User handbook](docs/handbook/index.md) · [Documentation website](https://Artyfowl1710.github.io/indra_Origo-Labs/) · [Evidence gallery](docs/handbook/evidence.md) · [Security](SECURITY.md)
+[Download Windows release candidate](https://github.com/Artyfowl1710/indra_Origo-Labs/releases/tag/v2.0.0-setu) · [User handbook](docs/handbook/index.md) · [Documentation website](https://Artyfowl1710.github.io/indra_Origo-Labs/) · [Evidence gallery](docs/handbook/evidence.md) · [Security](SECURITY.md)
 
 Release links and the website become available after the maintainer publishes this prepared package. This is a **Windows x64 release candidate**, with independent testing on another PC still required.
 
 ## Watch the work, then inspect it
 
-The [product walkthrough](https://github.com/Artyfowl1710/indra_Origo-Labs/releases/download/v1.8.0-rc.1/Indra-real-footage-3min.mp4) demonstrates a fictional checkout project, regression tests, generated deliverables and provenance. A separate Telegram task demonstrates remote interaction and an approval decision.
+See the GitHub release page for current demo assets and their scope notes.
 
 | Workflow | Inspect in this repository |
 | --- | --- |
@@ -103,11 +103,11 @@ The [product walkthrough](https://github.com/Artyfowl1710/indra_Origo-Labs/relea
 
 ## Install and try it
 
-1. Open the release above. Download `Indra-Setup-1.8.0-rc.1.exe` and `SHA256SUMS.txt`.
+1. Open the release above. Download `Indra-Setup-2.0.0-setu.exe` and `SHA256SUMS.txt`.
 2. Compare the SHA-256 hash before running it. The candidate installer is unsigned; inspect its source and publisher before deciding whether to run it. No antivirus exclusions are needed or supplied.
 3. Install for your Windows account and open **Indra**. The installer bundles Python, Node and the desktop runtime; no separate browser or developer server is required.
-4. In **Keys**, add your own provider credential. In **Models**, choose your provider and model.
-5. In **Chat → Projects**, select a copy of [the demo project](examples/atlas-checkout). Follow [the walkthrough](docs/handbook/walkthrough.md).
+4. In **Keys**, add your own provider credential. In **Models**, choose your provider and model. For the recorded hackathon workflow, select Baseten and `meta-models/muse-spark-open-1026`.
+5. In **Chat → Projects**, select a copy of [the demo project](examples/atlas-checkout). Follow [the judge walkthrough](docs/handbook/judges.md).
 
 The desktop and knowledge index run locally. API models and online connectors require internet access. Offline inference requires a separately installed local model server and downloaded weights; they are not bundled. No credentials or personal accounts are included.
 
@@ -117,7 +117,7 @@ The desktop and knowledge index run locally. API models and online connectors re
 | --- | --- |
 | `origo-desktop/` | Native desktop shell, folder picker, lifecycle and private phone setup |
 | `origo_runtime/` | Local inference routing, embeddings and runtime services |
-| `indra/SIH-26/hermes-agent/` | Integrated agent runtime and workbench implementation; internal compatibility names retained |
+| `indra/SIH-26/hermes-agent/` | Imported agent foundation and current workbench implementation; internal compatibility names retained |
 | `tests/` | Product regression tests; foundation tests also remain under the imported source |
 | `docs/handbook/` | Current user/developer handbook and Pages content |
 | `docs/media/` | Curated screenshots and short real-footage clips |
@@ -133,35 +133,51 @@ See [development](docs/handbook/development.md), [testing](docs/handbook/testing
 
 ## Lineage and licensing
 
-Indra is an Origo Labs product. It incorporates the MIT-licensed Hermes agent framework from Nous Research alongside other third-party components. Original notices and internal identifiers are preserved where required for legal accuracy and compatibility. See [NOTICE](NOTICE.md) and [LICENSE](LICENSE).
+Indra is a product by **Origo Labs**. The earlier [Indra_lok](https://github.com/Artyfowl1710/Indra_lok) project and the MIT-licensed Hermes agent foundation from Nous Research are part of its lineage. Existing orchestration, connector and tool capabilities are not claimed as wholly new. Original notices and internal identifiers are preserved where required for legal accuracy and compatibility. See [NOTICE](NOTICE.md), [LICENSE](LICENSE) and [the contribution boundary](HACKATHON.md).
 ''')
- put('PRODUCT_OVERVIEW.md','''
-# Indra by Origo Labs
+ put('HACKATHON.md','''
+# Hackathon contribution boundary
 
-Indra is a local-first agent workstation for scoped projects, document knowledge, model routing, reviewed actions and verifiable outcomes.
+Indra extends an existing project. Reviewers should evaluate the new workflow and engineering changes, rather than attributing the entire imported agent framework to the hackathon.
 
-The desktop application connects a project goal to inspectable work: approved file access, agent actions, test evidence, generated artifacts and an audit trail. Users choose hosted or local model providers and retain control over project scope, permissions and external connections.
+## Existing foundation
 
-## Product principles
+The parent repository is [Indra_lok](https://github.com/Artyfowl1710/Indra_lok), inspected at public commit `8136195edc37187f08974c196e0370cdcac83280`. The working SIH folder imported for this project can differ from that public snapshot. Its initial file hashes are preserved in [the import record](provenance/imported-source-hashes.json); this record does not reconstruct a missing Git history.
 
-- Keep project access explicit and scoped.
-- Make consequential agent actions reviewable.
-- Present evidence and limitations alongside generated results.
-- Keep provider choice configurable; model availability and behavior vary by service.
-- Preserve upstream licenses, notices and compatibility requirements.
+Inherited foundations include agent/tool orchestration, connectors, terminal/file tools, office document generation, initial retrieval/voice capabilities and distributed/local model support. The imported code also incorporates the Hermes framework from Nous Research under MIT. These are substantial existing capabilities.
 
-See the user handbook for setup, usage, development and release validation.
+## Work developed and refined for this submission
+
+During the current build period, the work integrated a native Indra workbench with Origo Labs identity, local startup, a system folder picker and appearance fixes; a project/goal workflow with verifiable completion; offline compact embeddings and document evidence access; model catalogs, capability roles and modality routing; artifact discovery/preview repairs; audit/provenance presentation; voice controls; and branded Telegram/WhatsApp onboarding and phone approval flows. Packaging and the judge handbook make that workflow reviewable.
+
+These are integration and refinement claims, not a claim to have invented retrieval, cryptographic signatures, agent tools or messaging adapters. See source, regression tests and the real screen recording. Dates in a file or this document are not substitutes for independently verifiable commit history.
+
+## Demonstrated Meta use
+
+The recorded desktop workflow is configured to `baseten` / `meta-models/muse-spark-open-1026`. It repairs a fictional checkout implementation using scoped requirements, produces tests and deliverables, and checks the goal. The published recorded-run snapshot contains 12 passing tests. The phone segment is a separate task and should not be described as the exact same desktop task continuing on another device.
+
+The phone clip demonstrates a permission choice and returned files. Its dependency installation encountered an SSL failure, so successful execution of that phone-generated cryptography program is not claimed. Gallery UI captures are labelled separately from real recording evidence.
+
+## Submission checklist
+
+- Public source repository and accessible video link.
+- Clearly distinguish the original foundation from event-period changes.
+- List every actual contributor on the submission; maximum four participants.
+- Use only assets and code for which the team has rights. Third-party notices remain included.
+- Final upload must meet the organizer's current rules and deadline; this document does not publish a submission automatically.
+
+Reference: [official participant guide](https://cerebralvalley.ai/e/meta-ai-developer-hackathon/details). The supplied guide specifies a three-minute demo and a public repository.
 ''')
  put('NOTICE.md','''
 # Attribution and third-party notices
 
-Indra product integration, presentation and new work: Origo Labs, 2026. The source includes components by their original contributors and the Hermes agent framework by Nous Research. Copyright notices and licenses in included files continue to apply. Product branding does not replace authorship or license obligations.
+Indra product integration, presentation and new work: Origo Labs, 2026. The source includes pre-existing SIH/Indra_lok work by its original contributors and the Hermes agent framework by Nous Research. Copyright notices and licenses in imported files continue to apply. Product branding does not replace authorship or license obligations.
 
 The imported foundation's [MIT license](indra/SIH-26/hermes-agent/LICENSE) is retained. Additional third-party assets and packages carry their own notices. Electron includes Chromium notices in the binary distribution; Python and Node licenses are included in runtime releases. Python packages retain their dist-info licenses. The compact MiniLM model is distributed separately from Git with its upstream license and provenance when bundled. See the runtime dependency manifest for exact versions.
 
 The city hero image/video was supplied by the project owner as an AI-generated visual asset. It is a decorative asset, not a representation of a live product test. Screenshots and clips depict the product; captions distinguish isolated UI fixtures from recorded operation. Rights to all supplied assets must be confirmed by the owner before public publication.
 
-Internal `hermes_*` identifiers and imported directory names remain for compatibility. They are not a second product identity and are not blindly renamed. No affiliation with or endorsement by third-party vendors is implied.
+Internal `hermes_*` identifiers and imported directory names remain for compatibility. They are not a second product identity and are not blindly renamed. No affiliation with or endorsement by Meta, Baseten, Nous Research, Microsoft or other providers is implied.
 ''')
  put('LICENSE','''
 MIT License
@@ -200,11 +216,11 @@ Keep approval checks enabled. Grant narrow project folders and review commands/e
 
 API providers receive the context you send them. Offline retrieval is local, but provider inference, speech and connectors can use networks. Credentials are stored in the local user profile; operating-system account access matters. Use provider quotas and rotate exposed keys. Never include a working .env in a bug report.
 
-The public package is scanned before publishing. Scanning is defense in depth, not an independent security audit. The Windows candidate is unsigned and has not been independently tested on every target machine. Do not disable antivirus to install it. Dependency versions and license notices are included for review.
+The public package is scanned before publishing. Scanning is defense in depth, not an independent security audit. The Windows candidate is unsigned and has not been independently tested on every judge's machine. Do not disable antivirus to install it. Dependency versions and license notices are included for review.
 ''')
  pages={
  'index':('Indra handbook','''
-Indra is a local-first agent workstation from Origo Labs. Start with [installation](installation.md), connect a [model provider](providers.md), then give it a scoped [project and goal](projects.md). The [walkthrough](walkthrough.md) reproduces the fictional checkout task without using private data.
+Indra is a local-first agent workstation from Origo Labs. Start with [installation](installation.md), connect a [model provider](providers.md), then give it a scoped [project and goal](projects.md). The [judge walkthrough](judges.md) reproduces the fictional checkout task without using the author's private data.
 
 The current handbook is authoritative for the native release candidate. Older design documents elsewhere under `docs/` describe earlier prototypes and historical decisions; they are not current installation instructions.
 
@@ -216,7 +232,7 @@ The current handbook is authoritative for the native release candidate. Older de
 4. Ask the agent to inspect requirements, propose a plan and establish the failing test baseline.
 5. Approve the intended work, inspect generated artifacts and run the independent verifier.
 
-Use the navigation for knowledge, artifacts, phone setup, voice, audit, developer reference and release checks. The [product evidence](evidence.md) describes the scope of recorded workflows.
+Use the navigation for knowledge, artifacts, phone setup, voice, audit, developer reference and release checks. [Evidence beyond the three-minute cut](evidence.md) is available without presenting every feature as part of one live task.
 '''),
  'installation':('Install and first launch','''
 ## Windows x64 candidate
@@ -235,10 +251,10 @@ Open Keys, save a credential, then Models and choose the provider/model. Start a
 
 The candidate is Windows-first. Linux/macOS source work is not an installer promise. A separate physical Windows PC test remains required; see [release validation](release.md).
 '''),
- 'walkthrough':('Recorded checkout walkthrough','''
+ 'judges':('Five-minute judge walkthrough','''
 ## Reproduce the useful result
 
-1. Install Indra and connect a provider/model available to your account.
+1. Install Indra and connect Baseten with your own key. Choose `meta-models/muse-spark-open-1026` in Models. Confirm the model is available to your account.
 2. Copy `examples/atlas-checkout` to a writable folder. It intentionally starts with bugs. Do not use `examples/recorded-run` as the starting state.
 3. Open Chat → Projects, select that folder, and grant only that project.
 4. Create a goal: "Repair checkout rounding and free-shipping boundaries against docs/CURRENT_REQUIREMENTS.md. Preserve existing tests and inputs. Add regression tests, produce a release review and machine-readable evidence, and only mark complete when python verify_demo.py exits zero."
@@ -252,12 +268,12 @@ Read the project requirements and customer note. First run the existing tests an
 
 ## What the recording establishes
 
-The desktop footage shows project requirements, regression test output, generated files and a goal check. The separately recorded phone task shows remote communication, a permission decision and returned files; it does not prove that its generated program executed successfully.
+The published real desktop footage shows a selected Meta model, project requirements, regression test output, generated files and a goal check. The separately recorded phone task shows remote communication, a permission decision and returned files; it does not prove that its generated program executed successfully. The current video cut is silent pending the owner's English voiceover.
 '''),
  'providers':('Models, providers and routing','''
 ## Hosted models
 
-Use Keys to add the provider's credential; use Models to select a model. OpenRouter and other configured providers have their own credentials and discovery endpoints. A provider's current model list, permissions, pricing and quotas are authoritative. A model appearing in a catalog does not guarantee account access or free usage.
+Use Keys to add the provider's credential; use Models to select a model. The recorded configuration uses Baseten with `meta-models/muse-spark-open-1026`. OpenRouter and other configured providers have their own credentials and discovery endpoints. A provider's current model list, permissions, pricing and quotas are authoritative. A model appearing in a catalog does not guarantee account access or free usage.
 
 Refresh the catalog after adding a key or changing an endpoint. Catalog caches reduce repeated discovery calls; stale entries can remain until refreshed. Capability labels distinguish text, image and other supported streams when provider metadata is available. Unknown metadata should not be treated as a confirmed capability.
 
@@ -343,7 +359,7 @@ Cryptographic verification is not proof that a model's statement is true. It doe
 
 Analytics are local observations. Compression, auxiliary vision calls, retries and provider-side billing can differ from local token counts. Use provider billing as authoritative for spend. A selected model in settings is weaker evidence than the actual recorded call attribution plus observed output; inspect both.
 
-Do not publish complete personal logs or conversation databases as "proof." The gallery shows a reviewed view of the demo ledger. A real provider key, phone session or signing key is never required to inspect the public example.
+Do not publish complete personal logs or conversation databases as "proof." The gallery shows a reviewed view of the demo ledger. A real provider key, phone session or signing key is never required for a judge to inspect the public example.
 '''),
  'architecture':('Architecture and trust boundaries','''
 ```text
@@ -357,11 +373,11 @@ Native desktop shell (Electron, isolated renderer)
 Phone clients → authenticated messaging gateway / private dashboard path
 ```
 
-The desktop owns backend startup and cleanup. Packaged runtime paths are separate from per-user profile paths. Users do not need to open a web page or start two servers manually. The renderer uses isolated context, disabled Node integration and a constrained native folder-picker bridge.
+The desktop owns backend startup and cleanup. Packaged runtime paths are separate from per-user profile paths. It does not require the judge to open a web page or start two servers manually. The renderer uses isolated context, disabled Node integration and a constrained native folder-picker bridge.
 
 The model is not a trusted operating-system principal. Tool calls still pass through configured approvals and scopes. Retrieved content is data, not policy. Provider calls cross a network trust boundary; private phone sharing has its own authentication boundary. Optional local inference moves model execution to a local server but does not eliminate tool risk.
 
-Main code areas: `origo-desktop`, `origo_runtime`, and the integrated agent/workbench. Internal compatibility identifiers are retained intentionally. See [development](development.md) for running and testing the source.
+Main code areas: `origo-desktop`, `origo_runtime`, and the imported agent/workbench under `indra/SIH-26/hermes-agent`. Internal compatibility identifiers are retained intentionally. See [development](development.md) for running and testing the source.
 '''),
  'development':('Source development','''
 ## Requirements
@@ -434,7 +450,7 @@ Release candidate status remains until an independent machine installation, firs
 Before filing an issue, reproduce with a non-sensitive sample. Include version, OS, provider/model ID, steps and a redacted error. Do not upload `.env`, signing material, WhatsApp sessions or conversation databases. Profile backups may contain secrets even if a single screenshot does not.
 '''),
  'limitations':('Known limits and honest claims','''
-- This is a Windows x64 release candidate, not a guarantee of compatibility with every target machine. Cross-machine installation and code signing remain release work until explicitly recorded as verified.
+- This is a Windows x64 release candidate, not a guarantee of compatibility with every judge's machine. Cross-machine installation and code signing remain release work until explicitly recorded as verified.
 - Models, rates and access vary by provider/account. A free catalog entry or quota table is not an unlimited-service promise.
 - Local inference needs separately acquired runtimes and weights; no large GGUF models are shipped in Git or the installer.
 - Speech may depend on hosted services. Device speech, live audio inference and transcription are separate paths.
@@ -442,7 +458,7 @@ Before filing an issue, reproduce with a non-sensitive sample. Include version, 
 - The phone recording is a separate task. Its dependency SSL failure limits execution claims for the generated program.
 - Provenance signatures detect some changes; they do not prove complete capture, trusted time or a non-compromised host.
 - Optional integrations and all imported framework tests have not all been independently exercised for this release.
-- The product video is a recorded workflow demonstration, not a performance benchmark.
+- The current three-minute cut is silent and still needs the owner's voiceover before final submission.
 - Earlier prototype documentation is retained for history and should not override this handbook's native app instructions.
 ''')}
  for slug,(title,body) in pages.items():put(f'docs/handbook/{slug}.md',f'# {title}\n\n{body}')
@@ -467,7 +483,7 @@ Other files in this directory preserve earlier design documents and prototype re
   if p.exists():shutil.copy2(p,d)
  put('examples/recorded-run/README.md','''# Recorded checkout run
 
-This is the completed fictional project from the product walkthrough, copied separately from the intentionally failing starter. The recording also shows project configuration and audit attribution.
+This is the completed fictional project from the real desktop recording, copied separately from the intentionally failing starter. The agent identified itself as Baseten / meta-models/muse-spark-open-1026 in the generated handoff; the recording also shows model configuration and audit attribution.
 
 Run `python -m unittest discover -s tests -v` and `python verify_demo.py` from this directory to independently check the snapshot. Original generated outputs are in [outputs](outputs/). The PowerPoint is an additional actual generated deliverable and is not needed by the verifier. The report's "expected to pass" wording is preserved; consult independent validation for a stronger claim.
 
@@ -494,9 +510,13 @@ This is a fictional checkout exercise, not real customer data or deployment evid
    im=Image.open(p).convert('RGB');im.thumbnail((1600,1000));im.save(media/(name+'.webp'),quality=86)
  put('docs/handbook/evidence.md','''# Evidence and features beyond three minutes
 
-The main real-footage demo is a [release asset](https://github.com/Artyfowl1710/indra_Origo-Labs/releases/download/v1.8.0-rc.1/Indra-real-footage-3min.mp4). It is currently silent pending English voiceover. Cuts shorten waiting; the final model-settings close-up is a held frame labelled as such. These edits do not synthesize model responses.
+Historical demo clips are separate from this source package. Review their release notes before treating a clip as evidence for current Setu behavior.
 
 ## Real recording evidence
+
+![Selected Meta model, real held frame](../media/real-model.webp)
+
+The selected model is Baseten / meta-models/muse-spark-open-1026. Settings alone do not prove every call; inspect the task output and audit in the recording as well.
 
 ![Actual recorded test output](../media/real-tests.webp)
 

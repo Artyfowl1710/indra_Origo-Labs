@@ -1,4 +1,4 @@
-param([string]$ModelDirectory = 'C:\Users\khatr\OneDrive\Desktop\SIH-26-main\SIH-26\hermes-agent\backend\models')
+param([string]$ModelDirectory = (Join-Path (Split-Path -Parent $PSScriptRoot) 'models'))
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $ollama = Join-Path $env:LOCALAPPDATA 'Programs\Ollama\ollama.exe'

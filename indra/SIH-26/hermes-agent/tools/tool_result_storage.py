@@ -199,6 +199,22 @@ def maybe_persist_tool_result(content: str, tool_name: str, tool_use_id: str, en
         threshold = config.resolve_threshold(tool_name)
     if threshold == float("inf") or len(content) <= threshold:
         return content
+    # Inline-truncate read_file instead of spilling to a second file (prevents
+    # infinite persist->read->persist loops while protecting small local windows).
+    if tool_name == "read_file":
+        budget = max(512, int(threshold) - 320)
+        head_len = int(budget * 0.70)
+        tail_len = max(0, budget - head_len)
+        omitted = len(content) - head_len - tail_len
+        head = content[:head_len]
+        tail = content[-tail_len:] if tail_len else ""
+        return (
+            f"{head}\n\n"
+            f"[read_file truncated: omitted {omitted:,} chars out of {len(content):,} "
+            "to stay within the model context budget. Re-call read_file with smaller "
+            "offset and limit values for the section you need.]\n\n"
+            f"{tail}"
+        )
     filename = _safe_result_filename(tool_use_id)
     preview, has_more = generate_preview(content, max_chars=config.preview_size)
 

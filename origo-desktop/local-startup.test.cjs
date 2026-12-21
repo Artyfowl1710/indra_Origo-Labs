@@ -60,6 +60,7 @@ test('the package entry starts Electron independently of require.main identity',
   let launched=0;
   vm.runInNewContext(fs.readFileSync(path.join(__dirname,packageInfo.main),'utf8'),{
     require:moduleName=>{assert.equal(moduleName,'./main.cjs');return {launch:()=>launched++};},
+    process:{env:{}},
     module:{}, // Deliberately not require.main, matching Electron's actual loader.
   });
   assert.equal(launched,1);

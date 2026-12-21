@@ -167,6 +167,8 @@ export const workspaceApi = {
   artifacts: () => fetchJSON<{ entries: import("./api").ManagedFileEntry[] }>(base + "/artifacts"),
   resolveArtifact: (path: string) =>
     fetchJSON<{ path: string }>(base + "/artifacts/resolve?path=" + encodeURIComponent(path)),
+  verifyArtifacts: (paths: string[]) =>
+    fetchJSON<{ verified: Record<string, string> }>(base + "/artifacts/verify", json("POST", { paths })),
   previewArtifact: (path: string) =>
     fetchJSON<{ text: string }>(base + "/artifacts/preview?path=" + encodeURIComponent(path)),
   files: (project: string) =>

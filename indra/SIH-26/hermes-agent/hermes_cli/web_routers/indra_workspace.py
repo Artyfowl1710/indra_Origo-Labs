@@ -415,6 +415,128 @@ def artifact_entries(request,limit=150):
 def artifacts(request:Request):
     require_token(request); return {"entries":artifact_entries(request)}
 
+def _artifact_base_roots(request):
+    from hermes_cli.config import load_config
+    from hermes_cli.web_server_profiles import _profile_scope
+    current=service(request)
+    product=Path(__file__).resolve().parents[5]
+    entries=[]
+    with _profile_scope(request.query_params.get("profile")):
+        cwd=load_config().get("terminal",{}).get("cwd")
+    if cwd: entries.append((Path(cwd), True))
+    for p in current.projects():
+        if p.get("root"):
+            entries.append((Path(p["root"]), True))
+    entries.append((product/"workspace", True))
+    entries.append((current.home, False))
+    entries.append((product, False))
+    entries.append((product/"indra/SIH-26/hermes-agent", False))
+    seen=set(); unique=[]
+    for b, allow_direct in entries:
+        try:
+            key=str(b.resolve())
+        except OSError:
+            continue
+        if key not in seen:
+            seen.add(key); unique.append((b, allow_direct))
+    return current, unique
+
+def _verify_single_artifact(request, raw_path: str) -> str | None:
+    import os, re
+    from hermes_cli.web_server_files import _managed_files_policy
+    from hermes_cli.web_routers.files import _is_sensitive_path
+    from origo_runtime.rag import _is_blocked_filename
+    normalized=(raw_path or "").strip().replace("\\","/").removeprefix("./")
+    if normalized.startswith("MEDIA:"): normalized=normalized[6:]
+    if os.name=="nt" and re.match(r"^/[A-Za-z]/",normalized):
+        normalized=normalized[1]+":"+normalized[2:]
+    if (
+        not normalized
+        or len(normalized)>4096
+        or re.match(r"^(?:https?:|data:|file:)",normalized,re.IGNORECASE)
+        or normalized.startswith("//")
+        or ".." in normalized.split("/")
+        or any(ord(c)<32 for c in normalized)
+    ):
+        return None
+    current, bases = _artifact_base_roots(request)
+    policy = _managed_files_policy(request, create_root=False)
+    home_resolved = current.home.resolve()
+    office_exts = {".pptx",".ppt",".pdf",".docx",".xlsx",".csv"}
+    def _check_candidate(candidate: Path, allowed_root: Path, *, home_office_only: bool = False) -> str | None:
+        if candidate.is_symlink() or candidate.is_junction() or _is_sensitive_path(candidate) or _is_blocked_filename(candidate.name):
+            return None
+        try:
+            if not candidate.is_file():
+                return None
+            real = candidate.resolve(strict=True)
+            root_resolved = allowed_root.resolve()
+            if not real.is_file() or not real.is_relative_to(root_resolved):
+                return None
+            if policy.locked_root and not real.is_relative_to(policy.locked_root):
+                return None
+            if home_office_only and (real.parent != home_resolved or real.suffix.lower() not in office_exts):
+                return None
+            return str(real)
+        except OSError:
+            return None
+    absolute = bool(re.match(r"^(?:[A-Za-z]:/|/)", normalized))
+    if absolute:
+        cand = Path(normalized)
+        for base, allow_direct in bases:
+            out_root = base / "outputs"
+            hit = _check_candidate(cand, out_root) if out_root.is_dir() else None
+            if hit:
+                return hit
+            if base == current.home:
+                hit = _check_candidate(cand, base, home_office_only=True)
+                if hit:
+                    return hit
+            elif allow_direct and base.is_dir():
+                hit = _check_candidate(cand, base)
+                if hit:
+                    return hit
+        return None
+    rel = normalized.lstrip("/")
+    basename = rel.rsplit("/", 1)[-1]
+    for base, allow_direct in bases:
+        if not base.is_dir() or base.is_symlink() or base.is_junction():
+            continue
+        is_home = (base == current.home)
+        if allow_direct:
+            hit = _check_candidate(base / rel, base)
+            if hit:
+                return hit
+        out_root = base / "outputs"
+        if out_root.is_dir() and not out_root.is_symlink() and not out_root.is_junction():
+            hit = _check_candidate(out_root / basename, out_root)
+            if hit:
+                return hit
+            if rel.lower().startswith("outputs/"):
+                hit = _check_candidate(out_root / rel[8:], out_root)
+                if hit:
+                    return hit
+        if is_home:
+            hit = _check_candidate(base / basename, base, home_office_only=True)
+            if hit:
+                return hit
+    return None
+
+class ArtifactVerifyBody(BaseModel):
+    paths: List[str] = Field(default_factory=list, max_length=50)
+
+@router.post("/artifacts/verify")
+def verify_artifacts(body: ArtifactVerifyBody, request: Request):
+    require_token(request)
+    verified = {}
+    for raw in body.paths:
+        if not isinstance(raw, str):
+            continue
+        resolved = _verify_single_artifact(request, raw)
+        if resolved:
+            verified[raw] = resolved
+    return {"verified": verified}
+
 @router.get("/artifacts/resolve")
 def resolve_artifact(request:Request,path:str):
     require_token(request)
@@ -425,6 +547,9 @@ def resolve_artifact(request:Request,path:str):
         normalized=normalized[1]+":"+normalized[2:]
     if len(normalized)>4096 or normalized.startswith("//") or ".." in normalized.split("/") or any(ord(c)<32 for c in normalized):
         raise HTTPException(400,"Invalid artifact path")
+    verified=_verify_single_artifact(request,normalized)
+    if verified:
+        return {"path":verified}
     compare=(lambda value:value.casefold()) if os.name=="nt" else (lambda value:value)
     entries=artifact_entries(request,limit=5000)
     wanted=compare(normalized)

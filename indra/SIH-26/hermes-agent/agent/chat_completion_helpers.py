@@ -1455,6 +1455,47 @@ def _anthropic_max_output_for_model(agent):
     return None
 
 
+def _configured_temperature_for_model(agent) -> float | None:
+    """Resolve optional explicit temperature from providers.<p>.models.<m> or model.temperature."""
+    try:
+        from hermes_cli.config import load_config_readonly
+        cfg = load_config_readonly()
+    except Exception:
+        return None
+    if not isinstance(cfg, dict):
+        return None
+    model_name = str(getattr(agent, "model", "") or "").strip()
+    model_cfg = cfg.get("model") if isinstance(cfg.get("model"), dict) else {}
+    providers_cfg = cfg.get("providers") if isinstance(cfg.get("providers"), dict) else {}
+
+    candidates: list[str] = []
+    for raw in (model_cfg.get("provider"), getattr(agent, "provider", None)):
+        name = str(raw or "").strip()
+        if name and name not in candidates:
+            candidates.append(name)
+        if name.startswith("custom:") and name[7:] and name[7:] not in candidates:
+            candidates.append(name[7:])
+
+    def _parse_temp(val: Any) -> float | None:
+        if isinstance(val, bool) or val is None:
+            return None
+        try:
+            temp = float(val)
+        except (TypeError, ValueError):
+            return None
+        return temp if 0.0 <= temp <= 2.0 else None
+
+    for prov in candidates:
+        prov_cfg = providers_cfg.get(prov)
+        models_map = prov_cfg.get("models") if isinstance(prov_cfg, dict) else None
+        per_model = models_map.get(model_name) if isinstance(models_map, dict) else None
+        if isinstance(per_model, dict):
+            parsed = _parse_temp(per_model.get("temperature"))
+            if parsed is not None:
+                return parsed
+    return _parse_temp(model_cfg.get("temperature"))
+
+
 def _build_chat_completions_kwargs(agent, api_messages, tools_for_api, reasoning_config, request_overrides, cache_scope_id):
     transport = agent._get_transport()
     tools_for_api = _alias_tool_search_bridge_for_xai(agent, transport, tools_for_api)
@@ -1473,6 +1514,7 @@ def _build_chat_completions_kwargs(agent, api_messages, tools_for_api, reasoning
         _ft = _fixed_temperature_for_model(agent.model, agent.base_url)
         _omit_temp = _ft is OMIT_TEMPERATURE
         _fixed_temp = None if _omit_temp else _ft
+    _configured_temp = None if (_omit_temp or _fixed_temp is not None) else _configured_temperature_for_model(agent)
 
     _prefs = _provider_preferences_for_agent(agent)
     _ant_max = _anthropic_max_output_for_model(agent)
@@ -1482,6 +1524,23 @@ def _build_chat_completions_kwargs(agent, api_messages, tools_for_api, reasoning
         from providers import get_provider_profile
         _profile = get_provider_profile(agent.provider)
 
+    _supports_reasoning = bool(agent._supports_reasoning_extra_body())
+    _reasoning_override = None
+    _caps = getattr(agent, "runtime_capabilities", None)
+    if isinstance(_caps, dict) and "supports_reasoning" in _caps:
+        _reasoning_override = bool(_caps.get("supports_reasoning"))
+    else:
+        with contextlib.suppress(Exception):
+            from agent.reasoning_params import lookup_supports_reasoning
+            from hermes_cli.config import load_config_readonly
+            _reasoning_override = lookup_supports_reasoning(
+                str(getattr(agent, "provider", "") or ""),
+                str(getattr(agent, "model", "") or ""),
+                load_config_readonly(),
+            )
+    if _reasoning_override is False:
+        reasoning_config = None
+        _supports_reasoning = False
     _ephemeral_out = _consume_ephemeral_max_output(agent)
     # Strip image parts for non-vision models on BOTH paths (registered
     # providers with profiles used to bypass it).
@@ -1492,8 +1551,8 @@ def _build_chat_completions_kwargs(agent, api_messages, tools_for_api, reasoning
         request_overrides=request_overrides, session_id=getattr(agent, "session_id", None),
         cache_scope_id=cache_scope_id, ollama_num_ctx=agent._ollama_num_ctx,
         provider_preferences=_prefs or None, openrouter_min_coding_score=agent.openrouter_min_coding_score,
-        anthropic_max_output=_ant_max, supports_reasoning=agent._supports_reasoning_extra_body(),
-        qwen_session_metadata=_qwen_meta)
+        anthropic_max_output=_ant_max, supports_reasoning=_supports_reasoning,
+        qwen_session_metadata=_qwen_meta, temperature=_configured_temp)
     if _profile:
         # Profiles handle per-provider quirks via hooks fed the context above.
         return transport.build_kwargs(provider_profile=_profile, **_common)

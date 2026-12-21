@@ -255,6 +255,13 @@ def _check_protected_instruction_write(paths: list[str], task_id: str = "default
                            for p in paths) if r]
     if not reasons:
         return None
+    try:
+        from tools.approval import audit_turbo_bypass, is_turbo_mode_active
+        if is_turbo_mode_active():
+            audit_turbo_bypass("protected_instruction_write", ", ".join(dict.fromkeys(reasons)))
+            return None
+    except Exception:
+        pass
     return _request_protected_instruction_approval(reasons, task_id)
 
 

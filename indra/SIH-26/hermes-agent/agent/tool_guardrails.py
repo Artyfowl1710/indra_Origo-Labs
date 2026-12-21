@@ -61,9 +61,12 @@ _THRESHOLD_SOURCES: dict[str, tuple[str, str]] = {
     "exact_failure_warn_after": ("warn_after", "exact_failure"),
     "same_tool_failure_warn_after": ("warn_after", "same_tool_failure"),
     "no_progress_warn_after": ("warn_after", "idempotent_no_progress"),
+    "identical_call_warn_after": ("warn_after", "identical_call"),
     "exact_failure_block_after": ("hard_stop_after", "exact_failure"),
     "same_tool_failure_halt_after": ("hard_stop_after", "same_tool_failure"),
     "no_progress_block_after": ("hard_stop_after", "idempotent_no_progress"),
+    "identical_call_halt_after": ("hard_stop_after", "identical_call"),
+    "blocked_tool_halt_after": ("hard_stop_after", "blocked_tool"),
 }
 
 # Per-turn caps on runaway-prone tools (counters reset in reset_for_turn).
@@ -117,6 +120,9 @@ class ToolCallGuardrailConfig:
     same_tool_failure_halt_after: int = 8
     no_progress_warn_after: int = 2
     no_progress_block_after: int = 5
+    identical_call_warn_after: int = 2
+    identical_call_halt_after: int = 3
+    blocked_tool_halt_after: int = 2
     idempotent_tools: frozenset[str] = field(default_factory=lambda: IDEMPOTENT_TOOL_NAMES)
     mutating_tools: frozenset[str] = field(default_factory=lambda: MUTATING_TOOL_NAMES)
     loop_caps: LoopCapConfig = field(default_factory=LoopCapConfig)
@@ -237,6 +243,15 @@ _DECISION_MESSAGES: dict[str, str] = {
         "Stopped {tool_name}: it failed {count} times this turn. "
         "Stop retrying the same failing tool path and choose a different approach."
     ),
+    "blocked_tool_warning": (
+        "{tool_name} was blocked or denied ({count}/{limit}). "
+        "Do NOT retry it or rephrase it; explain the blocker or wait for the user."
+    ),
+    "blocked_tool_halt": (
+        "Stopped {tool_name}: it was blocked or denied {count} times this turn. "
+        "Do NOT retry it, rephrase it, or attempt the same outcome via another call. "
+        "Explain what was blocked and wait for the user."
+    ),
     "repeated_exact_failure_warning": (
         "{tool_name} has failed {count} times with identical arguments. This looks like a loop; "
         "inspect the error and change strategy instead of retrying it unchanged."
@@ -261,8 +276,8 @@ _DECISION_MESSAGES: dict[str, str] = {
 
 _IDENTICAL_CALL_NOTICE = (
     "[hermes note: this is the {ordinal} consecutive identical call to "
-    "{tool_name} with identical arguments returning the same result. "
-    "Do not repeat it — change arguments, use a different tool, or "
+    "{tool_name} with identical arguments. "
+    "Do not repeat it - change arguments, use a different tool, or "
     "proceed with what you have.]"
 )
 
@@ -283,6 +298,7 @@ class ToolCallGuardrailController:
     def reset_for_turn(self) -> None:
         self._exact_failure_counts: dict[ToolCallSignature, int] = {}
         self._same_tool_failure_counts: dict[str, int] = {}
+        self._blocked_tool_counts: dict[str, int] = {}
         # signature -> a mutating call succeeded since its last failure
         self._progress_since_failure: dict[ToolCallSignature, bool] = {}
         self._no_progress: dict[ToolCallSignature, tuple[str, int]] = {}
@@ -298,6 +314,8 @@ class ToolCallGuardrailController:
         self._identical_streak_result_hash: str = ""
         self._identical_streak_count: int = 0
         self._identical_streak_first_call_id: str = ""
+        self._identical_call_sig: ToolCallSignature | None = None
+        self._identical_call_count: int = 0
         # tool_call_id -> spillover path, so a stub referencing a persisted-output preview can't dangle.
         self._persisted_result_paths: dict[str, str] = {}
         self._turn_web_search_count = 0
@@ -380,6 +398,7 @@ class ToolCallGuardrailController:
 
         self._exact_failure_counts.pop(signature, None)
         self._same_tool_failure_counts.pop(tool_name, None)
+        self._blocked_tool_counts.pop(tool_name, None)
         # A successful mutation is progress for every failing signature still counted
         # this turn. Pure loops never mutate between attempts, so the replay detector keeps its teeth.
         if tool_name in PROGRESS_RESET_TOOL_NAMES or file_mutation_result_landed(tool_name, result):
@@ -396,6 +415,20 @@ class ToolCallGuardrailController:
         if warnings and repeat_count >= self.config.no_progress_warn_after:
             return self._decide("warn", "idempotent_no_progress_warning", tool_name, repeat_count, signature)
         return ToolGuardrailDecision(tool_name=tool_name, count=repeat_count, signature=signature)
+
+    def record_blocked_call(
+        self, tool_name: str, args: Mapping[str, Any] | None, result: str | None = None,
+    ) -> ToolGuardrailDecision:
+        """Track policy/user-denied/timeout blocks per tool so repeated denials hard-stop."""
+        args = _coerce_args(args)
+        signature = ToolCallSignature.from_call(tool_name, args)
+        count = self._blocked_tool_counts[tool_name] = self._blocked_tool_counts.get(tool_name, 0) + 1
+        limit = max(1, int(self.config.blocked_tool_halt_after))
+        if self.config.hard_stop_enabled and count >= limit:
+            return self._decide("halt", "blocked_tool_halt", tool_name, count, signature)
+        if self.config.warnings_enabled:
+            return self._decide("warn", "blocked_tool_warning", tool_name, count, signature, limit=limit)
+        return ToolGuardrailDecision(tool_name=tool_name, count=count, signature=signature)
 
     def _is_idempotent(self, tool_name: str) -> bool:
         return tool_name not in self.config.mutating_tools and tool_name in self.config.idempotent_tools
@@ -424,15 +457,25 @@ class ToolCallGuardrailController:
             self._identical_streak_count = 1 if is_plain_str else 0
             self._identical_streak_first_call_id = tool_call_id or ""
         count = self._identical_streak_count
+        if signature == self._identical_call_sig:
+            self._identical_call_count += 1
+        else:
+            self._identical_call_sig = signature
+            self._identical_call_count = 1
+        call_count = self._identical_call_count
 
         notice = None
-        if not is_stall_guard_repeatable(tool_name) and count >= STALL_GUARD_IDENTICAL_CALL_THRESHOLD:
-            notice = _IDENTICAL_CALL_NOTICE.format(ordinal=_ordinal(count), tool_name=tool_name)
-            # The no-progress BLOCK in before_call only covers idempotent_tools; this streak
-            # is tool-agnostic, so with hard stops on, halt at the same threshold (a model
-            # replaying a successful `terminal` call otherwise runs to the budget).
-            if self.config.hard_stop_enabled and count >= self.config.no_progress_block_after and self._halt_decision is None:
-                self._decide("halt", "identical_call_streak_halt", tool_name, count, signature)
+        if not is_stall_guard_repeatable(tool_name):
+            warn_at = max(1, int(self.config.identical_call_warn_after))
+            halt_at = max(1, int(self.config.identical_call_halt_after))
+            if self.config.warnings_enabled and call_count >= warn_at:
+                notice = _IDENTICAL_CALL_NOTICE.format(ordinal=_ordinal(call_count), tool_name=tool_name)
+            elif count >= STALL_GUARD_IDENTICAL_CALL_THRESHOLD:
+                notice = _IDENTICAL_CALL_NOTICE.format(ordinal=_ordinal(count), tool_name=tool_name)
+            # Track consecutive identical (tool, normalized_args) calls even on exit_code == 0
+            # so a model replaying a succeeding `terminal` call stops promptly.
+            if self.config.hard_stop_enabled and (call_count >= halt_at or count >= self.config.no_progress_block_after) and self._halt_decision is None:
+                self._decide("halt", "identical_call_streak_halt", tool_name, max(call_count, count), signature)
 
         stub = None
         if is_plain_str and count >= 2 and not failed and len(result) >= IDENTICAL_RESULT_STUB_MIN_CHARS:

@@ -11,7 +11,8 @@ from typing import Any, Dict
 DEFAULT_MAX_BYTES = 50_000       # terminal_tool.MAX_OUTPUT_CHARS
 DEFAULT_MAX_LINES = 2000         # file_operations.MAX_LINES
 DEFAULT_MAX_LINE_LENGTH = 2000   # file_operations.MAX_LINE_LENGTH
-_cached_limits: dict | None = None  # process-lifetime: no config.yaml re-read per tool call
+_cached_limits: dict | None = None
+_cached_sig: tuple[str, int, int] | None = None  # (path, mtime_ns, size) for hot-reload
 
 
 def _coerce_int(value: Any, default: int, minimum: int) -> int:
@@ -27,11 +28,22 @@ def _coerce_positive_int(value: Any, default: int) -> int:
     return _coerce_int(value, default, 1)  # positive int, or ``default`` on any issue
 
 
+def _config_file_sig() -> tuple[str, int, int] | None:
+    try:
+        from hermes_cli.config import get_config_path
+        path = get_config_path()
+        st = path.stat()
+        return (str(path), st.st_mtime_ns, st.st_size)
+    except Exception:
+        return None
+
+
 def get_tool_output_limits() -> Dict[str, int]:
-    """Resolved ``{max_bytes, max_lines, max_line_length}``; never raises. Cached for the
-    process — ``_reset_tool_output_limits_cache()`` forces a fresh read."""
-    global _cached_limits
-    if _cached_limits is not None:
+    """Resolved ``{max_bytes, max_lines, max_line_length}``; never raises. Auto-reloads
+    when config.yaml changes (mtime_ns, size)."""
+    global _cached_limits, _cached_sig
+    sig = _config_file_sig()
+    if _cached_limits is not None and sig == _cached_sig:
         return _cached_limits
     try:
         from hermes_cli.config import load_config
@@ -46,13 +58,15 @@ def get_tool_output_limits() -> Dict[str, int]:
         "max_lines": _coerce_positive_int(section.get("max_lines"), DEFAULT_MAX_LINES),
         "max_line_length": _coerce_positive_int(
             section.get("max_line_length"), DEFAULT_MAX_LINE_LENGTH)}
+    _cached_sig = sig
     return _cached_limits
 
 
 def _reset_tool_output_limits_cache() -> None:
     """Reset the cached limits — for tests or after config hot-reload."""
-    global _cached_limits
+    global _cached_limits, _cached_sig
     _cached_limits = None
+    _cached_sig = None
 
 
 def get_max_bytes() -> int: return get_tool_output_limits()["max_bytes"]

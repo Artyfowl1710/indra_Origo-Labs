@@ -54,18 +54,37 @@ def _terminal_backend_rows() -> List[Dict[str, str]]:
     return [*_TERMINAL_BACKENDS, *_plugin_terminal_backend_rows()]
 
 
-def _probe_docker_backend(_cfg) -> tuple:
-    if not shutil.which("docker"):
-        return ("needs_setup", "Docker CLI not found — install Docker Desktop or docker-ce.")
+def _probe_docker_backend(terminal_cfg) -> tuple:
+    try:
+        from tools.environments.docker import find_docker
+        docker_bin = find_docker()
+    except Exception:
+        docker_bin = shutil.which("docker")
+    if not docker_bin:
+        return ("needs_setup", "Docker CLI not found - install Docker Desktop or docker-ce.")
+    run_kw: Dict[str, Any] = {
+        "capture_output": True,
+        "text": True,
+        "encoding": "utf-8",
+        "errors": "replace",
+        "timeout": 8,
+    }
+    if sys.platform == "win32":
+        run_kw["creationflags"] = getattr(subprocess, "CREATE_NO_WINDOW", 0)
     try:
         proc = subprocess.run(
-            ["docker", "info", "--format", "{{.ServerVersion}}"],
-            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=2)
-        if proc.returncode == 0:
-            return ("ready", "")
-        return ("needs_setup", "Docker daemon not reachable — start Docker and retry.")
+            [docker_bin, "info", "--format", "{{.ServerVersion}}"],
+            **run_kw)
+        if proc.returncode != 0:
+            return ("needs_setup", "Docker daemon not reachable - start Docker Desktop and retry.")
+        image = str((terminal_cfg or {}).get("docker_image") or "").strip() if isinstance(terminal_cfg, dict) else ""
+        if image:
+            img_proc = subprocess.run([docker_bin, "image", "inspect", image], **run_kw)
+            if img_proc.returncode != 0:
+                return ("needs_setup", f"Docker is running, but image '{image}' is missing.")
+        return ("ready", "")
     except subprocess.TimeoutExpired:
-        return ("needs_setup", "Docker daemon not responding (timed out).")
+        return ("needs_setup", "Docker daemon not responding (timed out after 8s).")
     except Exception as exc:
         return ("unavailable", f"Docker probe failed: {exc}")
 

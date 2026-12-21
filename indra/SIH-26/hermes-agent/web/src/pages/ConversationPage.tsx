@@ -281,12 +281,36 @@ function getArtifactBadge(filename: string): { label: string; icon: React.ReactN
 
 function MessageArtifactCards({ text, onOpenArtifact }: { text: string; onOpenArtifact: (path: string) => void }) {
   const paths = extractArtifactPaths(text);
-  if (!paths.length) return null;
+  const pathsKey = paths.join("\n");
+  const [verifiedMap, setVerifiedMap] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    if (!pathsKey) {
+      setVerifiedMap({});
+      return;
+    }
+    let cancelled = false;
+    workspaceApi
+      .verifyArtifacts(pathsKey.split("\n"))
+      .then((res) => {
+        if (!cancelled) setVerifiedMap(res.verified || {});
+      })
+      .catch(() => {
+        if (!cancelled) setVerifiedMap({});
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [pathsKey]);
+
+  const verifiedPaths = paths.filter((p) => Boolean(verifiedMap[p]));
+  if (!verifiedPaths.length) return null;
 
   return (
     <div className="mt-3 flex flex-wrap gap-2 pt-2 border-t border-border/60">
-      {paths.map((p) => {
-        const name = p.split(/[/\\]/).pop() || p;
+      {verifiedPaths.map((p) => {
+        const resolved = verifiedMap[p] || p;
+        const name = resolved.split(/[/\\]/).pop() || p.split(/[/\\]/).pop() || p;
         const badge = getArtifactBadge(name);
         return (
           <div
@@ -305,7 +329,7 @@ function MessageArtifactCards({ text, onOpenArtifact }: { text: string; onOpenAr
             </div>
             <button
               type="button"
-              onClick={() => onOpenArtifact(p)}
+              onClick={() => onOpenArtifact(resolved)}
               className="ml-1 flex items-center gap-1 rounded-lg bg-card px-2 py-1 text-xs font-medium text-card-foreground hover:bg-muted transition-colors"
             >
               <Eye size={12} />
@@ -363,7 +387,7 @@ export default function ConversationPage({ isActive = true }: { isActive?: boole
   const setAttachment = (file:File|null) => setAttachments(file?[file]:[]);
   const [modelOpen, setModelOpen] = useState(false);
   const [currentModel, setCurrentModel] = useState("");
-  const [reasoningEffort, setReasoningEffort] = useState<string>("medium");
+  const [reasoningEffort, setReasoningEffort] = useState<string>("low");
   const [storedSessionId,setStoredSessionId]=useState("");
   const [goalNotice,setGoalNotice]=useState("");
   const [recordVoice,setRecordVoice]=useState<((entries:RecordInput[])=>Promise<void>)|undefined>();
@@ -1771,11 +1795,11 @@ export default function ConversationPage({ isActive = true }: { isActive?: boole
               </label>
               <label
                 className="indra-tool-pill indra-tip"
-                data-tip="Approval preset: Ask each time, Allow for this session, Always allow, or Block web tools"
+                data-tip="Approval preset: Ask each time, Allow for this session, Always allow, Turbo (zero prompts; loop guardrails + audit active), or Block web tools"
               >
                 <ShieldCheck
                   size={14}
-                  className={`shrink-0 ${permissionMode === "deny" ? "text-rose-500" : permissionMode === "ask" ? "text-amber-500" : "text-emerald-500"}`}
+                  className={`shrink-0 ${permissionMode === "deny" ? "text-rose-500" : permissionMode === "ask" ? "text-amber-500" : permissionMode === "turbo" ? "text-violet-500" : "text-emerald-500"}`}
                   aria-hidden="true"
                 />
                 <span>Allow ·</span>
@@ -1787,6 +1811,7 @@ export default function ConversationPage({ isActive = true }: { isActive?: boole
                   <option value="ask">Ask</option>
                   <option value="allow_for_me_session">Session</option>
                   <option value="allow_for_me_always">Always</option>
+                  <option value="turbo">Turbo</option>
                   <option value="deny">Block web</option>
                 </select>
               </label>
@@ -1799,7 +1824,15 @@ export default function ConversationPage({ isActive = true }: { isActive?: boole
                 <select
                   aria-label="Thinking depth"
                   disabled={!ready}
-                  value={reasoningEffort === "minimal" ? "low" : ["none", "low", "medium", "high"].includes(reasoningEffort) ? reasoningEffort : "high"}
+                  value={
+                    reasoningEffort === "minimal"
+                      ? "low"
+                      : ["none", "low", "medium", "high"].includes(reasoningEffort)
+                        ? reasoningEffort
+                        : ["xhigh", "max", "ultra"].includes(reasoningEffort)
+                          ? "high"
+                          : "low"
+                  }
                   onChange={(e) => { void updateReasoningEffort(e.target.value); }}
                 >
                   <option value="none">Off</option>

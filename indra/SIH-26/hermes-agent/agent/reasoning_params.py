@@ -11,6 +11,48 @@ from agent.lazy_forward import forward as _forward, forward_static as _forward_s
 from agent.message_sanitization import matches_reasoning_echo_family
 from utils import base_url_host_matches
 
+
+def lookup_supports_reasoning(
+    provider: str,
+    model: str,
+    cfg: Optional[dict],
+    *,
+    requested_provider: str = "",
+) -> Optional[bool]:
+    """Resolve explicit ``supports_reasoning`` override from config.yaml; None when unset."""
+    if not isinstance(cfg, dict) or not model:
+        return None
+    from agent.image_routing import _coerce_capability_bool, _custom_provider_entries, _dict_or_empty
+
+    providers_cfg = _dict_or_empty(cfg.get("providers"))
+    model_cfg = _dict_or_empty(cfg.get("model"))
+    candidates: list[str] = []
+    for raw in (requested_provider, provider):
+        name = str(raw or "").strip()
+        if name and name not in candidates:
+            candidates.append(name)
+        if name.startswith("custom:") and name[7:] and name[7:] not in candidates:
+            candidates.append(name[7:])
+    cfg_prov = str(model_cfg.get("provider") or "").strip()
+    if cfg_prov and cfg_prov not in candidates:
+        candidates.append(cfg_prov)
+    if cfg_prov.startswith("custom:") and cfg_prov[7:] and cfg_prov[7:] not in candidates:
+        candidates.append(cfg_prov[7:])
+
+    for prov in candidates:
+        prov_entry = _dict_or_empty(providers_cfg.get(prov))
+        per_model = _dict_or_empty(_dict_or_empty(prov_entry.get("models")).get(model))
+        if "supports_reasoning" in per_model:
+            return _coerce_capability_bool(per_model.get("supports_reasoning"))
+    for entry in _custom_provider_entries(cfg, candidates):
+        per_model = _dict_or_empty(_dict_or_empty(entry.get("models")).get(model))
+        if "supports_reasoning" in per_model:
+            return _coerce_capability_bool(per_model.get("supports_reasoning"))
+    default_model = str(model_cfg.get("default") or "").strip()
+    if "supports_reasoning" in model_cfg and (not default_model or default_model == model):
+        return _coerce_capability_bool(model_cfg.get("supports_reasoning"))
+    return None
+
 # Static OpenRouter fallback when the live /v1/models capability cache is cold.
 _OPENROUTER_REASONING_PREFIXES = (
     "deepseek/", "anthropic/", "openai/", "x-ai/", "google/gemini-2", "google/gemma-4",
@@ -58,6 +100,17 @@ class ReasoningParamsMixin:
         _caps = getattr(self, "runtime_capabilities", None)
         if isinstance(_caps, dict) and "supports_reasoning" in _caps:
             return bool(_caps.get("supports_reasoning"))
+        try:
+            from hermes_cli.config import load_config_readonly
+            _sr_override = lookup_supports_reasoning(
+                str(getattr(self, "provider", "") or ""),
+                str(getattr(self, "model", "") or ""),
+                load_config_readonly(),
+            )
+            if _sr_override is False:
+                return False
+        except Exception:
+            pass
         url = self._base_url_lower
         if base_url_host_matches(url, "nousresearch.com") or base_url_host_matches(url, "ai-gateway.vercel.sh"):
             return True

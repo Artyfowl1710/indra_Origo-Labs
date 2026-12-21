@@ -29,7 +29,12 @@ class ProfileBootstrapTests(unittest.TestCase):
         source.write_text(yaml.safe_dump(cfg), encoding="utf-8")
         env = {key: value for key, value in os.environ.items() if key.upper() in {
             "SYSTEMROOT", "WINDIR", "PATH", "USERPROFILE", "APPDATA", "LOCALAPPDATA", "TEMP", "TMP"}}
-        env.update({"PYTHONPATH": str(ROOT), "ORIGO_CPP_PROFILE": "indra-auto-home", "ORIGO_CPP_ALIAS": "origo-auto",
+        # The fixture runs a second interpreter with a deliberately minimal
+        # environment. Preserve package directories for the copied bootstrap.
+        package_paths = [entry for entry in sys.path if entry and Path(entry).is_dir()
+                         and ("site-packages" in entry.lower() or "dist-packages" in entry.lower())]
+        child_pythonpath = os.pathsep.join([str(ROOT), *package_paths])
+        env.update({"PYTHONPATH": child_pythonpath, "ORIGO_CPP_PROFILE": "indra-auto-home", "ORIGO_CPP_ALIAS": "origo-auto",
                     "ORIGO_CPP_ORIGIN": "http://127.0.0.1:49999", "ORIGO_LOCAL_INFERENCE_KEY": "fixture-token-" + "a" * 32})
         if selected_home:
             env["ORIGO_HOME"] = str(home)

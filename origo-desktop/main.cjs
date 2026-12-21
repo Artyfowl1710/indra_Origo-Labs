@@ -12,9 +12,11 @@ if(fs.existsSync(path.join(bundledNode,'node.exe')))process.env.PATH=bundledNode
 const bundledPython=path.join(root,'runtime','python');
 if(fs.existsSync(path.join(bundledPython,'python.exe')))process.env.PATH=bundledPython+path.delimiter+(process.env.PATH || '');
 const source = path.join(root, 'indra', 'SIH-26', 'hermes-agent');
+const {seedBundledSkills}=require('./seed-skills.cjs');
 const locations=require('./product-paths.cjs').productPaths({root,packaged:app.isPackaged,localAppData:process.env.LOCALAPPDATA || app.getPath('userData')});
 const home = locations.home;
 fs.mkdirSync(home, { recursive: true });
+seedBundledSkills(path.join(root,'skills'),home);
 app.setPath('userData', locations.desktop);
 let backend, router, phoneShare, window, quitting = false;
 let phoneShareState={state:'off',message:'Phone sharing is off. Configure your private address and workstation sign-in to enable it.'};

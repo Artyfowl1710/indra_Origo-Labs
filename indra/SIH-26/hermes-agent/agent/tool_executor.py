@@ -969,6 +969,18 @@ def _commit_tool_result(
             function_result = agent._append_guardrail_observation(
                 function_name, function_args, function_result, failed=is_error, tool_call_id=tool_call_id,
             )
+        elif isinstance(function_result, str) and '"guardrail":' not in function_result:
+            # Plugin/approval denials never executed (skip file-mutation verifier),
+            # but repeated denials must still hit tool-loop guardrails and halt.
+            from agent.tool_guardrails import append_toolguard_guidance
+
+            _blk_decision = agent._tool_guardrails.record_blocked_call(
+                function_name, function_args, function_result,
+            )
+            if _blk_decision.action in {"warn", "halt"}:
+                function_result = append_toolguard_guidance(function_result, _blk_decision)
+            if _blk_decision.should_halt:
+                agent._set_tool_guardrail_halt(_blk_decision)
         if is_error:
             logger.warning("Tool %s returned error (%.2fs): %s", function_name, tool_duration, error_preview(function_result))
         elif success_log_chars is not None:

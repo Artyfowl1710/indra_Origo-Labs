@@ -1,6 +1,9 @@
 from pathlib import Path
-import struct,hashlib,json
-folder=Path(r'C:\Users\khatr\OneDrive\Desktop\SIH-26-main\SIH-26\hermes-agent\backend\models')
+import argparse,struct,hashlib,json
+parser=argparse.ArgumentParser(description='Inventory GGUF metadata in a local models folder.')
+parser.add_argument('folder',nargs='?',type=Path,default=Path(__file__).resolve().parents[1]/'indra/SIH-26/hermes-agent/backend/models')
+folder=parser.parse_args().folder
+if not folder.is_dir():raise SystemExit(f'Model folder not found: {folder}; pass the folder path as the first argument.')
 formats={0:'B',1:'b',2:'H',3:'h',4:'I',5:'i',6:'f',7:'?',10:'Q',11:'q',12:'d'}
 rows=[]
 for p in sorted(folder.glob('*.gguf')):

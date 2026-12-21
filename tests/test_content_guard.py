@@ -1,8 +1,10 @@
 import concurrent.futures
 import json
+import os
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from origo_runtime.content_guard import ContentGuard,contains_evidence
 
@@ -10,7 +12,10 @@ from origo_runtime.content_guard import ContentGuard,contains_evidence
 class ContentGuardTests(unittest.TestCase):
     def setUp(self):
         self.tmp=tempfile.TemporaryDirectory();self.addCleanup(self.tmp.cleanup)
-        self.home=Path(self.tmp.name);self.guard=ContentGuard(self.home)
+        self.home=Path(self.tmp.name)
+        env_patch=patch.dict(os.environ,{"HERMES_HOME":str(self.home)})
+        env_patch.start();self.addCleanup(env_patch.stop)
+        self.guard=ContentGuard(self.home)
 
     def test_read_marks_turn_and_unknown_action_requires_review(self):
         self.assertIsNone(self.guard.before_tool("read_file",{"path":"notes.md"},"chat","turn"))

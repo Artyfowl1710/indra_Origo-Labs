@@ -31,6 +31,13 @@ SKIP_DIRS = BLOCKED_DIRS | {".git", "node_modules", ".venv", "venv", "__pycache_
 _workers = ThreadPoolExecutor(max_workers=2, thread_name_prefix="indra-index")
 
 
+def _isolated_git_env():
+    """Keep inherited Git variables/config from redirecting local worktree operations."""
+    env = {key: value for key, value in os.environ.items() if not key.upper().startswith("GIT_")}
+    env.update(GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_COUNT="0")
+    return env
+
+
 class OfflineRAG(RAGEngine):
     def status(self):
         value = super().status()
@@ -185,6 +192,7 @@ class Workspace:
                  "worktree", "add", "--detach", str(target), "HEAD"],
                 capture_output=True, timeout=120, check=False,
                 creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+                env=_isolated_git_env(),
             )
         except FileNotFoundError as exc:
             raise ValueError("Git is required for project work.") from exc
@@ -208,6 +216,7 @@ class Workspace:
                     ["git", "-c", "core.hooksPath=" + os.devnull, "-C", str(root), "rev-parse", "--verify", "HEAD"],
                     capture_output=True, timeout=30, check=False,
                     creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+                    env=_isolated_git_env(),
                 )
             except (FileNotFoundError, subprocess.TimeoutExpired):
                 head_check = None

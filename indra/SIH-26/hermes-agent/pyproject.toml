@@ -40,6 +40,7 @@ dependencies = [
   "openai==2.24.0",
   "certifi==2026.10.19",
   "python-dotenv==1.2.2",
+  "filelock==3.24.3",
   "fire==0.7.1",
   "httpx[socks]==0.28.1",
   "rich==14.3.3",
@@ -48,6 +49,11 @@ dependencies = [
   "ruamel.yaml==0.18.17",
   "requests==2.33.0",  # CVE-2026-25645
   "jinja2==3.1.6",
+  # The local RAG encoder is used by the workspace context endpoint.
+  "numpy==2.4.3",
+  "onnxruntime==1.27.0",
+  "pypdf==6.21.2",
+  "tokenizers==0.22.2",
   # Document-to-Markdown extraction for read_file (PDF, legacy Office,
   # OpenDocument, RTF, EPUB) + typed NeedsOcrError for scanned pages.
   # Bundled in core by maintainer decision (read_file is a core tool and

@@ -2334,16 +2334,6 @@
       "bytes": 2354
     },
     {
-      "path": "SIH-26/hermes-agent/apps/desktop/'/var/folders/5h/qzgt02rn619fttp2d7zdxj600000gn/T/hermes-update-mutex-LMF9y5/home/.hermes-update-in-progress.mutex'",
-      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-      "bytes": 0
-    },
-    {
-      "path": "SIH-26/hermes-agent/apps/desktop/'/var/folders/5h/qzgt02rn619fttp2d7zdxj600000gn/T/hermes-update-mutex-us8HZu/home/.hermes-update-in-progress.mutex'",
-      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-      "bytes": 0
-    },
-    {
       "path": "SIH-26/hermes-agent/apps/desktop/assets/icon.icns",
       "sha256": "23f90139e794ed8fdf26e63ed20176de44606015ffe40ab41142834bd0882af2",
       "bytes": 574273
@@ -13939,11 +13929,6 @@
       "bytes": 1077
     },
     {
-      "path": "SIH-26/hermes-agent/backend/LOCAL-SETUP.md",
-      "sha256": "a708910103c9f3901356259074d8dac238664ff25f858316798030110525da67",
-      "bytes": 6586
-    },
-    {
       "path": "SIH-26/hermes-agent/backend/pyproject.toml",
       "sha256": "871599e795294c3c525e55fb25e885ea497b273fd25fd0ec6e583f808b93c63c",
       "bytes": 349
@@ -14039,11 +14024,6 @@
       "bytes": 99
     },
     {
-      "path": "SIH-26/hermes-agent/backend/config/llama-swap.yaml",
-      "sha256": "da919dd20bacee0bf16950c636837897f5584b86f277070bc99a0deca1f50a04",
-      "bytes": 2192
-    },
-    {
       "path": "SIH-26/hermes-agent/backend/config/qdrant.yaml",
       "sha256": "ec490d7d81391b51f48b7856de4dd5f0974b8644b11b04c53d32fa5a61f5cef5",
       "bytes": 81
@@ -14062,16 +14042,6 @@
       "path": "SIH-26/hermes-agent/backend/config/workflows/video.json",
       "sha256": "ae6e7d96e67a2ec8b530929e0e5f963f23bd05cf495ee578d33174831b886870",
       "bytes": 550
-    },
-    {
-      "path": "SIH-26/hermes-agent/backend/data/workbench.db-shm",
-      "sha256": "56b456adb9b168387d4a77b5fd3e62ac312a5985b193240942fa6edf21845869",
-      "bytes": 32768
-    },
-    {
-      "path": "SIH-26/hermes-agent/backend/data/workbench.db-wal",
-      "sha256": "a0ff9d03b70803ada4e14e108188c570c2d9f19dde63981564946b841377e9b2",
-      "bytes": 4120032
     },
     {
       "path": "SIH-26/hermes-agent/backend/nginx/nginx.conf",
@@ -51669,16 +51639,6 @@
       "bytes": 262
     },
     {
-      "path": "SIH-26/hermes-agent/tools/neutts_samples/jo.wav",
-      "sha256": "f789bc3799e64675a6324a978a3fffb0dd7850739d232cbe3d4bbbbc9973a314",
-      "bytes": 575990
-    },
-    {
-      "path": "SIH-26/hermes-agent/tools/wakewords/hey_hermes.onnx",
-      "sha256": "b0fa7b9fc59d8559b83b3c4d00bf22d58b503f9653a97ee71d27528c662096df",
-      "bytes": 205430
-    },
-    {
       "path": "SIH-26/hermes-agent/tools/wakewords/hey_hermes.tflite",
       "sha256": "744fdd81fedc28ff1b9268baee20876cdf9bf1bc6f06bc2ed5c9cbebc1a44b1d",
       "bytes": 206764
@@ -59489,11 +59449,6 @@
       "bytes": 664643
     },
     {
-      "path": "SIH-26/hermes-agent/website/static/img/docs/tui-session-orchestrator/session-orchestrator-demo.mp4",
-      "sha256": "efa5510932ae25ee5bfc7e07b758ef32566331146c4adb895a72a8915e44e872",
-      "bytes": 19584
-    },
-    {
       "path": "SIH-26/hermes-agent/website/static/img/docs/tui-session-orchestrator/session-orchestrator.png",
       "sha256": "45cfb7f3678002a8a88be6fb409ac8b9c23d49018bc23a092450d6a16b4cb02d",
       "bytes": 30743
@@ -59597,11 +59552,6 @@
       "path": "indra_setup.iss",
       "sha256": "51370e19d9e60cc953628f661ecad3ebec6cb3ccb069fa97977e41994eb24b21",
       "bytes": 2094
-    },
-    {
-      "path": "INDRA_SYSTEM_ARCHITECTURE_AND_OPTIMIZATIONS.md",
-      "sha256": "f0e3ff32d77e68e54ec8ca7510d8feffe869bdc5db0eeb011eee5fbb8a258d5e",
-      "bytes": 23392
     },
     {
       "path": "install-indra.ps1",

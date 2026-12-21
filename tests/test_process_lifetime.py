@@ -37,6 +37,9 @@ class ProcessLifetimeTests(unittest.TestCase):
         while time.monotonic() < deadline:
             if path.exists():
                 return json.loads(path.read_text(encoding="utf-8"))
+            diagnostics = "\n".join(path.read_text(errors="replace")[-2000:] for path in self.directory.glob("*-error.log"))
+            if "AuthorizationManager check failed" in diagnostics:
+                self.skipTest("Windows Application Control blocked the disposable PowerShell process fixture")
             time.sleep(.05)
         diagnostics = "\n".join(path.read_text(errors="replace")[-2000:] for path in self.directory.glob("*-error.log"))
         self.fail("Disposable fixture did not become ready: " + role + "\n" + diagnostics)

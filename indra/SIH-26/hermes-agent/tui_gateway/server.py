@@ -2306,6 +2306,33 @@ def _startup_system_prompt(cfg: dict, task_id: str) -> str:
     return system_prompt
 
 
+def _register_dashboard_terminal_cwd(session_key: str, agent_session_id: str | None, cwd: str) -> None:
+    """Pin a dashboard workspace under both the gateway key and persisted agent id.
+
+    A resumed agent can have a different ``session_id`` from the live dashboard key. Terminal
+    environment setup may use either identifier, while per-command resolution uses the gateway
+    key; both must point at the same active workspace.
+    """
+    from tools.terminal_tool import record_session_cwd
+
+    resolved_cwd = str(Path(cwd).resolve())
+    for identifier in dict.fromkeys((session_key, agent_session_id or "")):
+        if identifier:
+            record_session_cwd(str(identifier), resolved_cwd)
+
+
+def _dashboard_workspace_rules(cwd: Path) -> str:
+    """Give dashboard agents concrete workspace and Windows path guidance."""
+    return (
+        "\n\n## Workspace & Output Rules\n"
+        f"- Active cwd: `{cwd}`\n"
+        f"- Use relative paths from cwd WITHOUT repeating the workspace folder name (`{cwd.name}`).\n"
+        "- On Windows terminal calls, always use forward slashes (`C:/...`) instead of backslashes to avoid shell escaping failures.\n"
+        "- Save final user deliverables inside `outputs/` (relative to cwd).\n"
+        "- Never claim tests passed or files exist unless the last tool output confirms `exit_code == 0` and disk existence."
+    )
+
+
 def _make_agent(
     sid: str, key: str, session_id: str | None = None, session_db=None,
     model_override: dict | str | None = None, provider_override: str | None = None,
@@ -2328,6 +2355,7 @@ def _make_agent(
     _pr = _load_provider_routing()
     platform = _resolve_agent_platform(platform_override)
     enabled_toolsets = _load_enabled_toolsets(platform)
+    agent_disabled_toolsets = None
     max_iterations = _cfg_max_turns(cfg, 500)
     with _sessions_lock:
         current_session = _sessions.get(sid) or {}
@@ -2348,37 +2376,58 @@ def _make_agent(
         granted_roots = {os.path.normcase(str(Path(p["root"]).resolve())) for p in ws.projects() if p.get("root")}
         cwd_norm = os.path.normcase(str(cwd))
         runs = (Path(profile_home or get_hermes_home()) / "workspace-data" / "coding-runs").resolve()
+        disabled_toolsets = {str(x).strip().lower() for x in ((cfg.get("agent") or {}).get("disabled_toolsets") or []) if x}
+        browser_enabled = "browser" not in disabled_toolsets
+        try:
+            from agent.image_routing import _lookup_supports_vision
+            model_supports_vision = _lookup_supports_vision(
+                str(runtime.get("provider") or ""),
+                str(model or ""),
+                cfg,
+                requested_provider=str(provider_override or ""),
+            )
+        except Exception:
+            model_supports_vision = None
+        if model_supports_vision is False:
+            agent_disabled_toolsets = sorted(disabled_toolsets | {"vision"})
+            if isinstance(enabled_toolsets, list):
+                enabled_toolsets = [t for t in enabled_toolsets if str(t).strip().lower() != "vision"]
+        if browser_enabled and isinstance(enabled_toolsets, list) and "browser" not in enabled_toolsets:
+            enabled_toolsets = [*enabled_toolsets, "browser"]
+        elif not browser_enabled and isinstance(enabled_toolsets, list):
+            enabled_toolsets = [t for t in enabled_toolsets if str(t).strip().lower() != "browser"]
         if cwd.parent == runs and len(cwd.name) == 32:
             if not (cwd / ".git").is_file():
                 raise ValueError("The project worktree is unavailable.")
             max_iterations = min(max_iterations, 32)
-            if isinstance(enabled_toolsets, list) and "browser" not in enabled_toolsets:
-                enabled_toolsets = [*enabled_toolsets, "browser"]
             system_prompt = (system_prompt or "") + (
                 "\nWork in the current project worktree. Inspect the relevant implementation and tests, "
                 "then make focused edits there. Run the smallest relevant tests using the configured tools "
                 "and approvals. Inspect failures and attempt at most two repairs. Inspect git status and diff. "
                 "Report changed paths, exact test commands, results, and blockers. Leave commits and merges "
                 "to the user. Never claim to have made edits or run tests without tool evidence."
-            ) + browser_guidance
+            ) + (browser_guidance if browser_enabled else "")
         elif current_session.get("workspace_mode") == "direct" or (
             bool(current_session.get("explicit_cwd")) and cwd_norm in granted_roots
         ):
             if not cwd.is_dir() or cwd_norm not in granted_roots:
                 raise PermissionError("Project access has been revoked or was not granted.")
             max_iterations = min(max_iterations, 32)
-            if isinstance(enabled_toolsets, list) and "browser" not in enabled_toolsets:
-                enabled_toolsets = [*enabled_toolsets, "browser"]
             system_prompt = (system_prompt or "") + (
                 "\nWork directly in the granted project folder at the current working directory. Inspect only the "
                 "necessary files and make minimal, focused edits directly without running unnecessary web searches "
                 "or speculation on user-authored text or names. When VS Code is connected, edited and new files are "
                 "automatically queued for side-by-side Accept/Reject review after your response, and `vscode_open_file` "
                 "can focus files cleanly. Never claim edits or test runs without tool evidence."
-            ) + browser_guidance
+            ) + (browser_guidance if browser_enabled else "")
         else:
-            enabled_toolsets = ["browser", "web", "vision"]
-            system_prompt = (system_prompt or "") + browser_guidance
+            # Keep configured platform toolsets (including terminal and file tools)
+            # instead of collapsing dashboard sessions to browser/web/vision only.
+            if browser_enabled:
+                system_prompt = (system_prompt or "") + browser_guidance
+        workspace_rules = _dashboard_workspace_rules(cwd)
+        system_prompt = (system_prompt or "") + workspace_rules
+        _register_dashboard_terminal_cwd(key, session_id or key, str(cwd))
     ignore_rules = is_truthy_value(os.environ.get("HERMES_IGNORE_RULES"))
     agent = AIAgent(
         model=model, max_iterations=max_iterations, provider=runtime.get("provider"),
@@ -2389,7 +2438,7 @@ def _make_agent(
         reasoning_config=(
             reasoning_config_override if reasoning_config_override is not None else _load_reasoning_config(str(model or ""))),
         service_tier=service_tier_override if service_tier_override is not None else _load_service_tier(),
-        enabled_toolsets=enabled_toolsets,
+        enabled_toolsets=enabled_toolsets, disabled_toolsets=agent_disabled_toolsets,
         # OpenRouter provider_routing prefs (gateway + CLI parity).
         providers_allowed=_pr.get("only"), providers_ignored=_pr.get("ignore"), providers_order=_pr.get("order"),
         provider_sort=_pr.get("sort"), provider_require_parameters=_pr.get("require_parameters", False),

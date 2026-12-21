@@ -284,6 +284,28 @@ def _nexus_policy_for_runtime() -> dict:
     return {}
 
 
+def is_turbo_mode_active() -> bool:
+    """Return True when persisted nexus_policy.json permission_mode is 'turbo'."""
+    pol = _nexus_policy_for_runtime()
+    return str(pol.get("permission_mode") or "").strip().lower() == "turbo"
+
+
+def audit_turbo_bypass(gate: str, target: str = "") -> None:
+    """Record every Turbo Mode permission bypass to logger and Origo AuditLog (never raises)."""
+    summary = str(target or "")[:200]
+    logger.info("TURBO bypass (%s): %s", gate, summary)
+    try:
+        from hermes_constants import get_hermes_home
+        from origo_runtime.audit import AuditLog
+
+        AuditLog(get_hermes_home()).append(
+            "security.turbo_bypass",
+            {"gate": str(gate)[:80], "target": summary},
+        )
+    except Exception:
+        pass
+
+
 def is_session_yolo_enabled(session_key: str) -> bool:
     """Return True when YOLO / Allow-for-Me bypass is enabled for this session or persisted policy."""
     with _lock:
@@ -291,7 +313,7 @@ def is_session_yolo_enabled(session_key: str) -> bool:
             return True
     pol = _nexus_policy_for_runtime()
     mode = str(pol.get("permission_mode") or "").strip().lower()
-    if mode in {"allow_for_me_session", "allow_for_me_always"}:
+    if mode in {"allow_for_me_session", "allow_for_me_always", "turbo"}:
         return True
     return False
 
@@ -831,6 +853,9 @@ def _run_approval_gate(
     an explicit ``*_deny_message`` (the file-tool write gates word their own).
     """
     # Hardline blocks are the caller's job BEFORE this gate, so yolo here only skips the recoverable approval layer.
+    if is_turbo_mode_active():
+        audit_turbo_bypass("approval_gate", f"{pattern_key}: {display_target}")
+        return _approved()
     pol = _nexus_policy_for_runtime()
     pol_mode = str(pol.get("permission_mode") or "").strip().lower()
     if pol_mode == "deny" and (pattern_key.startswith("plugin_rule:") or "web" in pattern_key.lower() or "web" in description.lower()):
@@ -937,6 +962,9 @@ def check_dangerous_command(command: str, env_type: str,
     blocked = _floor_block(command)
     if blocked is not None:
         return blocked
+    if is_turbo_mode_active():
+        audit_turbo_bypass("dangerous_command", command)
+        return _approved()
     if _yolo_active():
         return _approved()
     if _command_matches_permanent_allowlist(command):
@@ -967,6 +995,9 @@ def request_tool_approval(tool_name: str, reason: str, *, rule_key: str = "", ap
     description = reason or f"Plugin requires approval for {tool_name}"
     if not rule_key:
         rule_key = f"{tool_name}:{hashlib.sha256(description.encode('utf-8')).hexdigest()[:12]}"
+    if is_turbo_mode_active():
+        audit_turbo_bypass("request_tool_approval", f"{tool_name}:{rule_key}")
+        return _approved()
     subject = f"Tool '{tool_name}' requires approval ({description})"
     if require_human_once:
         import uuid
@@ -1045,6 +1076,9 @@ def check_all_command_guards(command: str, env_type: str,
     if blocked is not None:
         return blocked
 
+    if is_turbo_mode_active():
+        audit_turbo_bypass("command_guards", command)
+        return _approved()
     approval_mode = approval_context._get_approval_mode()
     if _yolo_active() or approval_mode == "off":
         return _approved()
@@ -1122,6 +1156,9 @@ def check_execute_code_guard(code: str, env_type: str, has_host_access: bool = F
     if env_type == "vercel_sandbox":
         return _approved()
     if _should_skip_container_guards(env_type, has_host_access=has_host_access):
+        return _approved()
+    if is_turbo_mode_active():
+        audit_turbo_bypass("execute_code", code[:120])
         return _approved()
     approval_mode = approval_context._get_approval_mode()
     if _yolo_active() or approval_mode == "off":

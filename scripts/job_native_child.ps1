@@ -1,19 +1,32 @@
-param([ValidateSet('child','leaf','escaped')][string]$Role,[string]$Directory)
-$ErrorActionPreference='Stop'
-function Write-FixtureReceipt([string]$Name,[Diagnostics.Process]$Process) {
- $row=@{pid=$Process.Id;created=($Process.StartTime.ToUniversalTime()-[datetime]'1970-01-01').TotalSeconds}
- $temporary=Join-Path $Directory ($Name+'.tmp')
- $destination=Join-Path $Directory ($Name+'.json')
- [IO.File]::WriteAllText($temporary,($row | ConvertTo-Json -Compress),[Text.UTF8Encoding]::new($false))
- Move-Item -LiteralPath $temporary -Destination $destination -Force
-}
-Write-FixtureReceipt $Role ([Diagnostics.Process]::GetCurrentProcess())
+param(
+    [Parameter(Mandatory = $true)]
+    [ValidateSet('child', 'escaped')]
+    [string]$Role,
+    [Parameter(Mandatory = $true)]
+    [string]$Directory
+)
+
+$ErrorActionPreference = 'Stop'
+$Directory = [System.IO.Path]::GetFullPath($Directory)
+$process = Get-Process -Id $PID
+$created = ([DateTimeOffset]$process.StartTime.ToUniversalTime()).ToUnixTimeMilliseconds() / 1000.0
+$receipt = [ordered]@{ pid = $PID; created = $created }
+$receiptPath = Join-Path $Directory ($Role + '.json')
+$temporaryPath = $receiptPath + '.tmp'
+$encoding = [System.Text.UTF8Encoding]::new($false)
+[System.IO.File]::WriteAllText($temporaryPath, ($receipt | ConvertTo-Json -Compress), $encoding)
+[System.IO.File]::Move($temporaryPath, $receiptPath)
+
 if ($Role -eq 'child') {
- $deadline=[datetime]::UtcNow.AddSeconds(15)
- while (-not (Test-Path -LiteralPath (Join-Path $Directory 'contained')) -and [datetime]::UtcNow -lt $deadline) {Start-Sleep -Milliseconds 50}
- if (-not (Test-Path -LiteralPath (Join-Path $Directory 'contained'))) {exit 1}
- $arguments=@('-NoProfile','-NonInteractive','-File',('"'+$PSCommandPath+'"'),'leaf',('"'+$Directory+'"'))
- $ownedLeaf=Start-Process -FilePath (Join-Path $PSHOME 'powershell.exe') -ArgumentList $arguments -WindowStyle Hidden -PassThru
- Write-FixtureReceipt 'leaf-launcher' $ownedLeaf
+    $python = $env:ORIGO_PROCESS_FIXTURE_PYTHON
+    if (-not $python -or -not (Test-Path -LiteralPath $python -PathType Leaf)) {
+        throw 'The disposable Python fixture runtime was not provided.'
+    }
+    $fixture = Join-Path $PSScriptRoot 'job_lifetime_fixture.py'
+    $arguments = '-u "{0}" leaf "{1}"' -f $fixture, $Directory
+    Start-Process -FilePath $python -ArgumentList $arguments -WindowStyle Hidden | Out-Null
 }
-Start-Sleep -Seconds 120
+
+while ($true) {
+    Start-Sleep -Milliseconds 100
+}

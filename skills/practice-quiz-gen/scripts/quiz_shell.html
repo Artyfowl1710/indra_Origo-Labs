@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Interactive Practice Quiz</title>
+  <style>
+    :root { --bg:#0b1220; --card:#152036; --border:#2a3a5e; --text:#f1f5f9; --muted:#94a3b8; --accent:#38bdf8; --ok:#34d399; --err:#fb7185; }
+    * { box-sizing:border-box; }
+    body { margin:0; background:var(--bg); color:var(--text); font-family:system-ui,-apple-system,sans-serif; padding:24px; }
+    .wrap { max-width:760px; margin:0 auto; }
+    .bar { height:8px; background:var(--card); border-radius:99px; overflow:hidden; margin:12px 0 20px; }
+    .fill { height:100%; background:var(--accent); width:0%; transition:width .25s; }
+    .card { background:var(--card); border:1px solid var(--border); border-radius:14px; padding:24px; }
+    .opt { display:block; width:100%; text-align:left; margin:10px 0; padding:12px 14px; border-radius:10px; border:1px solid var(--border); background:#0f172a; color:var(--text); cursor:pointer; font-size:15px; }
+    .opt.ok { border-color:var(--ok); background:rgba(52,211,153,.14); }
+    .opt.err { border-color:var(--err); background:rgba(251,113,133,.14); }
+    .row { display:flex; gap:10px; justify-content:space-between; align-items:center; flex-wrap:wrap; margin-top:16px; }
+    .btn { padding:9px 14px; border-radius:9px; border:1px solid var(--border); background:#0f172a; color:var(--text); font-weight:600; cursor:pointer; }
+    .btn.primary { background:var(--accent); color:#082f49; border-color:var(--accent); }
+    .muted { color:var(--muted); font-size:14px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="row">
+      <h1 id="title" style="margin:0;font-size:24px">Practice Quiz</h1>
+      <div>
+        <button class="btn" id="modeBtn">Flashcard Mode</button>
+        <button class="btn" id="shuffleBtn">Shuffle</button>
+      </div>
+    </div>
+    <div class="muted" id="stats">Score: 0 | Streak: 0</div>
+    <div class="bar"><div class="fill" id="progress"></div></div>
+    <div class="card" id="stage"></div>
+  </div>
+  <script>
+    // Replace window.QUIZ_DATA with generated questions: {q, options:[], answer:0, explain:""}
+    window.QUIZ_DATA = window.QUIZ_DATA || [
+      { q: "Which directory stores final deliverables?", options: ["outputs/", "tmp/", "cache/", ".git/"], answer: 0, explain: "Save final user artifacts inside outputs/ relative to cwd." }
+    ];
+    let items = [...window.QUIZ_DATA], idx = 0, score = 0, streak = 0, flash = false, flipped = false, locked = false;
+    const stage = document.getElementById("stage"), stats = document.getElementById("stats"), prog = document.getElementById("progress");
+    function render() {
+      stats.textContent = `Question ${Math.min(idx + 1, items.length)}/${items.length} | Score: ${score} | Streak: ${streak}`;
+      prog.style.width = `${items.length ? ((idx / items.length) * 100) : 0}%`;
+      if (idx >= items.length) {
+        prog.style.width = "100%";
+        stage.innerHTML = `<h2>Done! Score: ${score}/${items.length}</h2><button class="btn primary" onclick="restart()">Restart</button>`;
+        return;
+      }
+      const it = items[idx];
+      if (flash) {
+        const body = flipped ? `<p><strong>Answer:</strong> ${it.options[it.answer]}</p><p class="muted">${it.explain || ""}</p>` : `<p class="muted">Click Flip to reveal answer</p>`;
+        stage.innerHTML = `<h2>${it.q}</h2>${body}<div class="row"><button class="btn" onclick="flip()">Flip</button><button class="btn primary" onclick="next()">Next</button></div>`;
+        return;
+      }
+      locked = false;
+      stage.innerHTML = `<h2>${it.q}</h2>` + it.options.map((o, i) => `<button class="opt" onclick="pick(${i}, this)">${o}</button>`).join("") + `<p class="muted" id="exp"></p><div class="row"><span></span><button class="btn primary" id="nxt" style="display:none" onclick="next()">Next</button></div>`;
+    }
+    window.pick = (i, el) => {
+      if (locked) return; locked = true;
+      const it = items[idx], btns = stage.querySelectorAll(".opt");
+      btns[it.answer].classList.add("ok");
+      if (i === it.answer) { score++; streak++; } else { el.classList.add("err"); streak = 0; }
+      document.getElementById("exp").textContent = it.explain || "";
+      document.getElementById("nxt").style.display = "inline-block";
+    };
+    window.flip = () => { flipped = !flipped; render(); };
+    window.next = () => { idx++; flipped = false; render(); };
+    window.restart = () => { idx = 0; score = 0; streak = 0; flipped = false; render(); };
+    document.getElementById("modeBtn").onclick = (e) => { flash = !flash; flipped = false; e.target.textContent = flash ? "Quiz Mode" : "Flashcard Mode"; render(); };
+    document.getElementById("shuffleBtn").onclick = () => { items.sort(() => Math.random() - 0.5); restart(); };
+    render();
+  </script>
+</body>
+</html>

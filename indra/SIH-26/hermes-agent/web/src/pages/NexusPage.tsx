@@ -31,10 +31,40 @@ interface NexusConfigSummary {
   configured_providers?: string[];
 }
 
+interface LiveSessionsSummary {
+  total_sessions_with_tools?: number;
+  total_api_calls?: number;
+  total_tool_calls?: number;
+  total_input_tokens?: number;
+  total_output_tokens?: number;
+  total_cache_read_tokens?: number;
+  cache_hit_ratio?: number;
+  active_models?: string[];
+}
+
+interface EvidenceRecord {
+  session_id: string;
+  root?: string;
+  last_edit_at?: string;
+  changed_paths?: string[];
+  changed_count?: number;
+  exists_on_disk?: number;
+  sha256_receipt?: string;
+}
+
+interface OfficialTBenchArm {
+  passed?: number;
+  total?: number;
+  resolve_rate_pct?: number;
+  avg_tokens_per_sec?: number;
+}
+
 interface TelemetryResponse {
   avg_tokens_per_sec?: number;
   avg_ttft_ms?: number;
   total_calls?: number;
+  ok_calls?: number;
+  error_calls?: number;
   mock_calls?: number;
   mock_runs?: number;
   total_cost_usd?: number;
@@ -45,6 +75,8 @@ interface TelemetryResponse {
   rbac_blocks?: number;
   harness_level?: HarnessLevelInfo;
   config_summary?: NexusConfigSummary;
+  live_sessions_summary?: LiveSessionsSummary;
+  evidence_records?: EvidenceRecord[];
   benchmark_summary?: {
     tbench_muse_ember?: {
       model?: string;
@@ -52,6 +84,14 @@ interface TelemetryResponse {
       baseline?: BenchmarkArm;
       indra_harness?: BenchmarkArm;
       failure_museum_summary?: { total_prevented?: number; estimated_seconds_saved?: number };
+    };
+    official_tbench?: {
+      dataset?: string;
+      model?: string;
+      harbor_version?: string;
+      stage?: string;
+      tasks?: number;
+      arms?: Record<string, OfficialTBenchArm>;
     };
     fireworks_harness?: {
       provider?: string;
@@ -90,6 +130,12 @@ interface ProofCard {
 
 interface NexusRunRow {
   run_id: string;
+  task_title?: string;
+  status?: string;
+  verdict?: string;
+  tokens_per_sec?: number;
+  is_mock?: number | boolean;
+  created_at?: string;
   proof_card?: ProofCard;
 }
 
@@ -114,10 +160,13 @@ interface FailureLesson {
 export default function NexusPage() {
   const [telemetry, setTelemetry] = useState<TelemetryResponse | null>(null);
   const [schedules, setSchedules] = useState<NexusSchedule[]>([]);
+  const [recentRuns, setRecentRuns] = useState<NexusRunRow[]>([]);
+  const [evidenceRecords, setEvidenceRecords] = useState<EvidenceRecord[]>([]);
   const [approvals, setApprovals] = useState<NexusApprovalRow[]>([]);
   const [lessons, setLessons] = useState<FailureLesson[]>([]);
   const [proofCard, setProofCard] = useState<ProofCard | null>(null);
   const [aclStats, setAclStats] = useState<{ denied_docs?: number }>({});
+  const [apiErrors, setApiErrors] = useState<string[]>([]);
 
   const [statusMessage, setStatusMessage] = useState<string>("Ready.");
   const [busy, setBusy] = useState(false);
@@ -139,38 +188,54 @@ export default function NexusPage() {
     try {
       const [tel, schedData, appData, musData, aclData] = await Promise.allSettled([
         fetchJSON<TelemetryResponse>("/api/nexus/telemetry"),
-        fetchJSON<{ schedules?: NexusSchedule[]; recent_runs?: NexusRunRow[] }>("/api/nexus/schedules"),
+        fetchJSON<{ schedules?: NexusSchedule[]; recent_runs?: NexusRunRow[]; evidence_records?: EvidenceRecord[] }>("/api/nexus/schedules"),
         fetchJSON<{ approvals?: NexusApprovalRow[] }>("/api/nexus/approvals?status=pending"),
         fetchJSON<{ lessons?: FailureLesson[] }>("/api/failure-museum?limit=25"),
         fetchJSON<{ stats?: { denied_docs?: number } }>("/api/rag/acl"),
       ]);
+      const nextErrors: string[] = [];
+      const errText = (label: string, r: PromiseRejectedResult) =>
+        `${label}: ${r.reason instanceof Error ? r.reason.message : String(r.reason)}`;
       if (tel.status === "fulfilled") {
         setTelemetry(tel.value);
-        const cfg = tel.value.config_summary;
-        if (!configHydrated && cfg) {
+        setEvidenceRecords(tel.value.evidence_records ?? []);
+        if (!configHydrated && tel.value.config_summary) {
           setConfigHydrated(true);
-          if (cfg.active_provider && ["auto", "fireworks", "requesty", "openrouter", "local", "hosted"].includes(cfg.active_provider)) {
-            setSchedProvider(cfg.active_provider);
-          }
-          if (cfg.active_model) {
-            setSchedModel(cfg.active_model);
-          } else if (cfg.fireworks_model) {
-            setSchedModel(cfg.fireworks_model);
-          }
         }
+      } else {
+        nextErrors.push(errText("Telemetry", tel));
       }
       if (schedData.status === "fulfilled") {
         setSchedules(schedData.value.schedules ?? []);
         const runs = schedData.value.recent_runs ?? [];
-        if (runs.length > 0 && runs[0]?.proof_card?.sha256_receipt) {
-          setProofCard((cur) => cur ?? runs[0].proof_card ?? null);
+        setRecentRuns(runs);
+        if (schedData.value.evidence_records && schedData.value.evidence_records.length > 0) {
+          setEvidenceRecords(schedData.value.evidence_records);
         }
+        const liveRun = runs.find((r) => !r.is_mock && r.proof_card?.sha256_receipt);
+        const preferred = liveRun ?? runs[0];
+        if (preferred?.proof_card?.sha256_receipt) {
+          setProofCard((cur) => cur ?? preferred.proof_card ?? null);
+        }
+      } else {
+        nextErrors.push(errText("Schedules", schedData));
       }
-      if (appData.status === "fulfilled") setApprovals(appData.value.approvals ?? []);
-      if (musData.status === "fulfilled") setLessons(musData.value.lessons ?? []);
+      if (appData.status === "fulfilled") {
+        setApprovals(appData.value.approvals ?? []);
+      } else {
+        nextErrors.push(errText("Approvals", appData));
+      }
+      if (musData.status === "fulfilled") {
+        setLessons(musData.value.lessons ?? []);
+      } else {
+        nextErrors.push(errText("Failure Museum", musData));
+      }
       if (aclData.status === "fulfilled") {
         setAclStats(aclData.value.stats ?? {});
+      } else {
+        nextErrors.push(errText("RBAC ACL", aclData));
       }
+      setApiErrors(nextErrors);
     } finally {
       setBusy(false);
     }
@@ -281,7 +346,11 @@ export default function NexusPage() {
 
   const hl = telemetry?.harness_level;
   const tb = telemetry?.benchmark_summary?.tbench_muse_ember;
+  const offTb = telemetry?.benchmark_summary?.official_tbench;
   const fw = telemetry?.benchmark_summary?.fireworks_harness;
+  const liveSum = telemetry?.live_sessions_summary;
+  const okCalls = Number(telemetry?.ok_calls ?? 0);
+  const errCalls = Number(telemetry?.error_calls ?? 0);
 
   return (
     <main className="stitch-page indra-product-page space-y-6">
@@ -325,12 +394,33 @@ export default function NexusPage() {
         </div>
       </div>
 
+      {apiErrors.length > 0 && (
+        <div role="alert" className="rounded-xl border border-destructive/50 bg-destructive/10 px-4 py-3 text-xs text-foreground">
+          <strong className="font-semibold">Some Nexus data failed to load:</strong>{" "}
+          {apiErrors.join(" | ")}
+        </div>
+      )}
+
       <div className="indra-metric-grid">
         <IndraPanel title="Nexus Speed" description="Live non-mock burst telemetry">
           <IndraMetric
             label="LIVE TOKENS / SEC"
-            value={Number(telemetry?.total_calls ?? 0) > 0 ? `${Number(telemetry?.avg_tokens_per_sec ?? 0).toFixed(1)} tok/s` : "No live runs yet"}
-            hint={Number(telemetry?.total_calls ?? 0) > 0 ? `${Math.round(Number(telemetry?.avg_ttft_ms ?? 0))} ms avg TTFT | ${Number(telemetry?.total_calls ?? 0)} live (${Number(telemetry?.mock_calls ?? 0)} demo excluded)` : "Run a task to populate live telemetry"}
+            value={
+              okCalls > 0
+                ? `${Number(telemetry?.avg_tokens_per_sec ?? 0).toFixed(1)} tok/s`
+                : errCalls > 0
+                  ? `${errCalls} burst err`
+                  : Number(liveSum?.total_tool_calls ?? 0) > 0
+                    ? `${Math.round(Number(liveSum?.cache_hit_ratio ?? 0) * 100)}% cache`
+                    : "No live runs yet"
+            }
+            hint={
+              okCalls > 0
+                ? `${Math.round(Number(telemetry?.avg_ttft_ms ?? 0))} ms avg TTFT | ${okCalls} ok (${Number(telemetry?.mock_calls ?? 0)} demo excluded)`
+                : errCalls > 0
+                  ? `${errCalls} failed non-mock burst call(s); ${Number(liveSum?.total_tool_calls ?? 0)} live tool calls in chat`
+                  : `${Number(liveSum?.total_sessions_with_tools ?? 0)} live sessions | ${Number(liveSum?.total_tool_calls ?? 0)} tool calls (${Number(telemetry?.mock_calls ?? 0)} demo excluded)`
+            }
           />
         </IndraPanel>
         <IndraPanel title="Savings vs Frontier" description="Live spend vs frontier baseline">
@@ -356,10 +446,10 @@ export default function NexusPage() {
         </IndraPanel>
       </div>
 
-      {(tb || fw) && (
+      {(tb || fw || offTb) && (
         <IndraPanel
           title="Observed Buildathon Benchmarks"
-          description="Real measured results on this build (Terminal-Bench via OpenRouter Muse Ember + Requesty trap benchmark)"
+          description="Measured benchmark snapshots from outputs/ (Terminal-Bench + harness trap suite)"
         >
           <div className="grid gap-4 md:grid-cols-2">
             {tb && (
@@ -367,15 +457,15 @@ export default function NexusPage() {
                 <div className="flex items-center justify-between gap-2">
                   <strong className="text-sm font-semibold">Terminal-Bench CLI Suite ({tb.model})</strong>
                   <span className="rounded-md bg-emerald-500/15 px-2 py-0.5 text-xs font-bold text-card-foreground ">
-                    {tb.indra_harness?.tasks_passed ?? 0}/{tb.indra_harness?.tasks_total ?? 8} ({tb.indra_harness?.resolve_rate_pct ?? 100}%)
+                    {tb.indra_harness?.tasks_passed ?? 0}/{tb.indra_harness?.tasks_total ?? 0} ({tb.indra_harness?.resolve_rate_pct ?? 0}%)
                   </span>
                 </div>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  Plain Loop: {tb.baseline?.tasks_passed ?? 0}/{tb.baseline?.tasks_total ?? 8} ({tb.baseline?.resolve_rate_pct ?? 0}%)
+                  Plain Loop: {tb.baseline?.tasks_passed ?? 0}/{tb.baseline?.tasks_total ?? 0} ({tb.baseline?.resolve_rate_pct ?? 0}%)
                   {" | "}
-                  Indra Harness: {tb.indra_harness?.tasks_passed ?? 0}/{tb.indra_harness?.tasks_total ?? 8} ({tb.indra_harness?.resolve_rate_pct ?? 0}%)
+                  Indra Harness: {tb.indra_harness?.tasks_passed ?? 0}/{tb.indra_harness?.tasks_total ?? 0} ({tb.indra_harness?.resolve_rate_pct ?? 0}%)
                   {" | "}
-                  Speed: {Number(tb.indra_harness?.avg_tokens_per_sec ?? 0).toFixed(1)} tok/s ($0.00 spend)
+                  Speed: {Number(tb.indra_harness?.avg_tokens_per_sec ?? 0).toFixed(1)} tok/s
                 </p>
                 <p className="mt-1 text-xs text-muted-foreground">
                   Failure Museum preventions: {tb.failure_museum_summary?.total_prevented ?? 0} ({tb.failure_museum_summary?.estimated_seconds_saved ?? 0}s saved)
@@ -387,17 +477,70 @@ export default function NexusPage() {
                 <div className="flex items-center justify-between gap-2">
                   <strong className="text-sm font-semibold">Harness Trap Suite ({fw.provider} / {fw.model})</strong>
                   <span className="rounded-md bg-emerald-500/15 px-2 py-0.5 text-xs font-bold text-card-foreground ">
-                    100.0% vs 10.0%
+                    {Number((fw.indra_harness?.resolve_rate ?? 0) * 100).toFixed(1)}% vs {Number((fw.baseline?.resolve_rate ?? 0) * 100).toFixed(1)}%
                   </span>
                 </div>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  Fake-success catches: {fw.indra_harness?.fake_success_caught ?? 3} | RBAC secret leaks: {fw.indra_harness?.rbac_leaks ?? 0} | RBAC hybrid RAG search: {fw.microbenchmarks?.rag_rbac_search_ms ?? 7.63} ms
+                  Fake-success catches: {fw.indra_harness?.fake_success_caught ?? 0} | RBAC secret leaks: {fw.indra_harness?.rbac_leaks ?? 0}
+                  {typeof fw.microbenchmarks?.rag_rbac_search_ms === "number" ? ` | RBAC hybrid RAG search: ${fw.microbenchmarks.rag_rbac_search_ms} ms` : ""}
+                </p>
+              </div>
+            )}
+            {offTb && (
+              <div className="rounded-xl border border-border bg-muted/40 p-4 text-foreground">
+                <div className="flex items-center justify-between gap-2">
+                  <strong className="text-sm font-semibold">Official Terminal-Bench ({offTb.model || "unknown"})</strong>
+                  <span className="rounded-md border border-border bg-muted/60 px-2 py-0.5 text-xs font-semibold text-foreground">
+                    {offTb.tasks ?? 0} tasks
+                  </span>
+                </div>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Dataset: {offTb.dataset || "n/a"} | Harbor: {offTb.harbor_version || "n/a"} | Stage: {offTb.stage || "n/a"}
                 </p>
               </div>
             )}
           </div>
         </IndraPanel>
       )}
+
+      <IndraPanel
+        title="Live Session & File Evidence"
+        description="Real tool executions from state.db and edited-file receipts from verification_evidence.db"
+        action={
+          <span className="text-xs font-semibold text-muted-foreground">
+            {Number(liveSum?.total_sessions_with_tools ?? 0)} sessions | {Number(liveSum?.total_tool_calls ?? 0)} tool calls
+          </span>
+        }
+      >
+        <div className="space-y-3">
+          <div className="flex flex-wrap gap-3 text-xs text-muted-foreground">
+            <span>API calls: <strong className="text-foreground">{Number(liveSum?.total_api_calls ?? 0)}</strong></span>
+            <span>Prompt tokens: <strong className="text-foreground">{Number(liveSum?.total_input_tokens ?? 0).toLocaleString()}</strong></span>
+            <span>Cache read tokens: <strong className="text-foreground">{Number(liveSum?.total_cache_read_tokens ?? 0).toLocaleString()}</strong></span>
+            <span>Cache hit ratio: <strong className="text-foreground">{(Number(liveSum?.cache_hit_ratio ?? 0) * 100).toFixed(1)}%</strong></span>
+          </div>
+          {evidenceRecords.length === 0 ? (
+            <p className="text-xs text-muted-foreground">No file-mutation evidence records found in verification_evidence.db yet.</p>
+          ) : (
+            <div className="grid gap-2 md:grid-cols-2">
+              {evidenceRecords.slice(0, 6).map((ev) => (
+                <div key={ev.session_id} className="rounded-lg border border-border bg-muted/30 p-3 text-xs space-y-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <strong className="font-mono">{ev.session_id}</strong>
+                    <span className="rounded border border-emerald-500/40 bg-emerald-500/10 px-2 py-0.5 font-semibold text-foreground">
+                      {ev.exists_on_disk ?? 0}/{ev.changed_count ?? 0} files on disk
+                    </span>
+                  </div>
+                  <p className="text-muted-foreground">{ev.last_edit_at || "timestamp n/a"}</p>
+                  <p className="font-mono text-[11px] break-all text-muted-foreground">
+                    SHA-256: {(ev.sha256_receipt || "").slice(0, 24)}...
+                  </p>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </IndraPanel>
 
       <div className="grid gap-4 lg:grid-cols-2">
         <IndraPanel
@@ -440,11 +583,12 @@ export default function NexusPage() {
                   onChange={(e) => setSchedProvider(e.target.value)}
                   className="w-full rounded-lg border border-border bg-background px-3 py-1.5 text-sm"
                 >
-                  <option value="auto">Active Profile Config (Models & Keys)</option>
-                  <option value="fireworks">Fireworks Nexus (from config/env)</option>
-                  <option value="openrouter">OpenRouter (from config/env)</option>
+                  <option value="auto">Current Active Model (Local or Free Config)</option>
+                  <option value="local">Local Model (from config.yaml)</option>
+                  <option value="freeai">FreeAI (from config/env)</option>
                   <option value="requesty">Requesty Router (from config/env)</option>
-                  <option value="local">Local Gateway</option>
+                  <option value="openrouter">OpenRouter (from config/env)</option>
+                  <option value="fireworks">Fireworks Nexus (from config/env)</option>
                   <option value="hosted">Hosted Endpoint</option>
                 </select>
               </div>
@@ -456,12 +600,18 @@ export default function NexusPage() {
                   id="sih-sched-model"
                   value={schedModel}
                   onChange={(e) => setSchedModel(e.target.value)}
-                  placeholder="Resolved from Keys / Models or FIREWORKS_NEXUS_MODEL"
+                  placeholder="Leave blank to follow current local / free model"
                   className="w-full rounded-lg border border-border bg-background px-3 py-1.5 text-sm"
                 />
               </div>
             </div>
             <div className="flex flex-wrap gap-2 text-[11px] text-muted-foreground">
+              <span>
+                Active:{" "}
+                <strong className="text-foreground">
+                  {telemetry?.config_summary?.active_provider || "auto"} / {telemetry?.config_summary?.active_model || "unset"}
+                </strong>
+              </span>
               <span>
                 Fireworks Status:{" "}
                 <strong className="text-foreground">
@@ -623,6 +773,35 @@ export default function NexusPage() {
             >
               {copied ? <Check size={13} /> : <Copy size={13} />} {copied ? "Copied!" : "Copy Proof Markdown"}
             </button>
+            {recentRuns.length > 0 && (
+              <div className="space-y-1.5 pt-2 border-t border-border">
+                <div className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                  Recent Nexus Runs ({recentRuns.length})
+                </div>
+                <div className="max-h-36 overflow-auto space-y-1 pr-1">
+                  {recentRuns.slice(0, 8).map((r) => (
+                    <button
+                      key={r.run_id}
+                      type="button"
+                      onClick={() => { if (r.proof_card) setProofCard(r.proof_card); }}
+                      className="w-full text-left rounded-md border border-border px-2.5 py-1.5 text-xs hover:bg-muted flex items-center justify-between gap-2"
+                    >
+                      <span className="truncate font-mono">{r.run_id}</span>
+                      <span className="flex items-center gap-1.5 shrink-0">
+                        {Boolean(r.is_mock) && (
+                          <span className="rounded border border-amber-500/40 bg-amber-950/70 px-1.5 py-0.5 text-[10px] font-semibold text-amber-200">
+                            DEMO
+                          </span>
+                        )}
+                        <span className="rounded border border-border bg-muted/60 px-1.5 py-0.5 text-[10px] font-semibold">
+                          {r.verdict || r.status || "done"}
+                        </span>
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
         </IndraPanel>
       </div>

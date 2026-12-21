@@ -4,8 +4,10 @@ Per-tool resolution: pinned > config overrides > registry > default."""
 from dataclasses import dataclass, field
 from typing import Dict
 
-# Never overridden; read_file=inf prevents infinite persist->read->persist loops.
-PINNED_THRESHOLDS: Dict[str, float] = {"read_file": float("inf")}
+# Legacy export kept empty; read_file now uses a finite context-safe ceiling below
+# (handled inline in tool_result_storage.py to avoid persist->read->persist loops).
+PINNED_THRESHOLDS: Dict[str, float] = {}
+READ_FILE_MAX_RESULT_CHARS: int = 32_000
 
 # Single source of truth for the defaults; tool_result_storage.py imports these.
 DEFAULT_RESULT_SIZE_CHARS: int = 100_000
@@ -62,6 +64,8 @@ class BudgetConfig:
         """
         if tool_name in PINNED_THRESHOLDS:
             return PINNED_THRESHOLDS[tool_name]
+        if tool_name == "read_file":
+            return min(READ_FILE_MAX_RESULT_CHARS, self.default_result_size)
         if tool_name in self.tool_overrides:
             return self.tool_overrides[tool_name]
         if tool_name.startswith(MCP_TOOL_PREFIX):

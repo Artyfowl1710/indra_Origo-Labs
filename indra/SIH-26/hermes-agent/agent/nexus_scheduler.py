@@ -759,8 +759,120 @@ def run_schedule_now(
     }
 
 
+def collect_live_evidence_and_sessions(db_path: str | Path | None = None) -> dict[str, Any]:
+    """Read real live session usage from state.db and edited-file receipts from verification_evidence.db."""
+    from .fireworks_nexus import resolve_state_db_path
+
+    state_db = resolve_state_db_path(db_path)
+    summary: dict[str, Any] = {
+        "total_sessions_with_tools": 0,
+        "total_api_calls": 0,
+        "total_tool_calls": 0,
+        "total_input_tokens": 0,
+        "total_output_tokens": 0,
+        "total_cache_read_tokens": 0,
+        "cache_hit_ratio": 0.0,
+        "active_models": [],
+        "recent_sessions": [],
+    }
+    evidence_records: list[dict[str, Any]] = []
+
+    if state_db.is_file():
+        conn = open_state_db(state_db)
+        try:
+            tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()}
+            if "sessions" in tables:
+                agg = conn.execute(
+                    """
+                    SELECT
+                        COUNT(*) AS sessions_with_tools,
+                        COALESCE(SUM(api_call_count), 0) AS api_calls,
+                        COALESCE(SUM(tool_call_count), 0) AS tool_calls,
+                        COALESCE(SUM(input_tokens), 0) AS input_tokens,
+                        COALESCE(SUM(output_tokens), 0) AS output_tokens,
+                        COALESCE(SUM(cache_read_tokens), 0) AS cache_read_tokens
+                    FROM sessions
+                    WHERE COALESCE(tool_call_count, 0) > 0 OR COALESCE(api_call_count, 0) > 0
+                    """
+                ).fetchone()
+                inp = int(agg["input_tokens"] or 0)
+                cached = int(agg["cache_read_tokens"] or 0)
+                denom = inp + cached
+                summary["total_sessions_with_tools"] = int(agg["sessions_with_tools"] or 0)
+                summary["total_api_calls"] = int(agg["api_calls"] or 0)
+                summary["total_tool_calls"] = int(agg["tool_calls"] or 0)
+                summary["total_input_tokens"] = inp
+                summary["total_output_tokens"] = int(agg["output_tokens"] or 0)
+                summary["total_cache_read_tokens"] = cached
+                summary["cache_hit_ratio"] = round((cached / denom), 4) if denom > 0 else 0.0
+                rows = conn.execute(
+                    """
+                    SELECT id, model, source, billing_provider, tool_call_count, api_call_count,
+                           input_tokens, output_tokens, cache_read_tokens, started_at
+                    FROM sessions
+                    WHERE COALESCE(tool_call_count, 0) > 0 OR COALESCE(api_call_count, 0) > 0
+                    ORDER BY started_at DESC
+                    LIMIT 8
+                    """
+                ).fetchall()
+                summary["recent_sessions"] = [dict(r) for r in rows]
+                models = conn.execute(
+                    """
+                    SELECT DISTINCT model FROM sessions
+                    WHERE model IS NOT NULL AND model != ''
+                    ORDER BY started_at DESC
+                    LIMIT 6
+                    """
+                ).fetchall()
+                summary["active_models"] = [str(r[0]) for r in models]
+        finally:
+            conn.close()
+
+    ve_path = state_db.parent / "verification_evidence.db"
+    if ve_path.is_file():
+        conn = sqlite3.connect(str(ve_path), timeout=5.0)
+        conn.row_factory = sqlite3.Row
+        try:
+            vtables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()}
+            if "verification_state" in vtables:
+                rows = conn.execute(
+                    "SELECT session_id, root, last_edit_at, changed_paths_json FROM verification_state ORDER BY last_edit_at DESC LIMIT 12"
+                ).fetchall()
+                for row in rows:
+                    try:
+                        paths = json.loads(row["changed_paths_json"] or "[]")
+                        if not isinstance(paths, list):
+                            paths = []
+                    except ValueError:
+                        paths = []
+                    clean_paths = [str(p) for p in paths if p]
+                    existing = 0
+                    for p_str in clean_paths:
+                        with suppress(OSError):
+                            if Path(p_str).is_file():
+                                existing += 1
+                    digest_src = json.dumps(
+                        {"session_id": row["session_id"], "last_edit_at": row["last_edit_at"], "paths": clean_paths},
+                        sort_keys=True,
+                        separators=(",", ":"),
+                    ).encode("utf-8")
+                    evidence_records.append({
+                        "session_id": str(row["session_id"] or ""),
+                        "root": str(row["root"] or ""),
+                        "last_edit_at": str(row["last_edit_at"] or ""),
+                        "changed_paths": clean_paths[:12],
+                        "changed_count": len(clean_paths),
+                        "exists_on_disk": existing,
+                        "sha256_receipt": hashlib.sha256(digest_src).hexdigest(),
+                    })
+        finally:
+            conn.close()
+
+    return {"live_sessions_summary": summary, "evidence_records": evidence_records}
+
+
 def get_nexus_telemetry_dashboard(db_path: str | Path | None = None) -> dict[str, Any]:
-    """Combine live (non-mock) nexus_telemetry, nexus_runs, and failure_museum into unified Phase 5 metrics."""
+    """Combine live (non-mock) nexus_telemetry, nexus_runs, failure_museum, and live session evidence."""
     _ensure_repo_app_on_path()
     from .auto_evidence import compute_harness_level_score
     from .fireworks_nexus import describe_nexus_config, summarize_nexus_telemetry
@@ -770,6 +882,15 @@ def get_nexus_telemetry_dashboard(db_path: str | Path | None = None) -> dict[str
     try:
         ensure_nexus_scheduler_tables(conn)
         ensure_failure_museum_table(conn)
+        tel_status = conn.execute(
+            """
+            SELECT
+                COALESCE(SUM(CASE WHEN status = 'ok' THEN 1 ELSE 0 END), 0) AS ok_calls,
+                COALESCE(SUM(CASE WHEN status != 'ok' THEN 1 ELSE 0 END), 0) AS error_calls
+            FROM nexus_telemetry
+            WHERE COALESCE(is_mock, 0) = 0
+            """
+        ).fetchone()
         run_agg = conn.execute(
             """
             SELECT
@@ -799,6 +920,7 @@ def get_nexus_telemetry_dashboard(db_path: str | Path | None = None) -> dict[str
     finally:
         conn.close()
 
+    live_ctx = collect_live_evidence_and_sessions(db_path=db_path)
     avg_tps = float(tel.get("avg_tokens_per_sec") or 0.0) or float(run_agg["run_avg_tps"] or 0.0)
     total_cost = float(tel.get("total_cost_usd") or 0.0) or float(run_agg["run_cost"] or 0.0)
     total_savings = float(tel.get("total_savings_usd") or 0.0) or float(run_agg["run_savings"] or 0.0)
@@ -821,6 +943,8 @@ def get_nexus_telemetry_dashboard(db_path: str | Path | None = None) -> dict[str
         "avg_tokens_per_sec": round(avg_tps, 2),
         "avg_ttft_ms": float(tel.get("avg_ttft_ms") or 0.0),
         "total_calls": int(tel.get("calls") or 0),
+        "ok_calls": int((tel_status["ok_calls"] if tel_status else 0) or 0),
+        "error_calls": int((tel_status["error_calls"] if tel_status else 0) or 0),
         "mock_calls": int(tel.get("mock_calls") or 0),
         "mock_runs": int((mock_run_agg["mock_runs"] if mock_run_agg else 0) or 0),
         "total_cost_usd": round(total_cost, 6),
@@ -838,5 +962,7 @@ def get_nexus_telemetry_dashboard(db_path: str | Path | None = None) -> dict[str
         "last_model": tel.get("last_model"),
         "last_provider": tel.get("last_provider"),
         "recent_telemetry": tel.get("recent") or [],
+        "live_sessions_summary": live_ctx["live_sessions_summary"],
+        "evidence_records": live_ctx["evidence_records"],
         "config_summary": describe_nexus_config(),
     }

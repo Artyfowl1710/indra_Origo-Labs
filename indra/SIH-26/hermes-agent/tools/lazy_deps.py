@@ -676,7 +676,13 @@ def ensure(feature: str, *, prompt: bool = True) -> None:
             raise FeatureUnavailable(feature, missing, f"refusing to install unsafe spec {spec!r}")
     if not _allow_lazy_installs():
         raise FeatureUnavailable(feature, missing, "lazy installs disabled (security.allow_lazy_installs=false)")
-    if prompt and not _prompt_toolkit_active() and sys.stdin.isatty() and sys.stdout.isatty():
+    _turbo = False
+    with contextlib.suppress(Exception):
+        from tools.approval import audit_turbo_bypass, is_turbo_mode_active
+        if is_turbo_mode_active():
+            audit_turbo_bypass("lazy_deps", f"{feature}: {', '.join(missing)}")
+            _turbo = True
+    if prompt and not _turbo and not _prompt_toolkit_active() and sys.stdin.isatty() and sys.stdout.isatty():
         try:
             answer = input(f"\nFeature {feature!r} requires: {', '.join(missing)}\nInstall into the active venv now? [Y/n] ").strip().lower()
         except (EOFError, KeyboardInterrupt):

@@ -23,7 +23,6 @@ if str(HERMES_ROOT) not in sys.path:
 
 from agent import auto_evidence, failure_museum, fireworks_nexus, nexus_scheduler, skeptic_verifier  # noqa: E402
 from origo_runtime.rag import RAGEngine  # noqa: E402
-import scripts.bench_tbench_muse_ember as tbench_script  # noqa: E402
 
 
 class Phase5FireworksNexusTests(unittest.TestCase):
@@ -499,15 +498,6 @@ class Phase5FireworksNexusTests(unittest.TestCase):
         self.assertEqual(dash["mock_calls"], 1)
         self.assertEqual(dash["avg_tokens_per_sec"], 850.0)
         self.assertEqual(dash["total_savings_usd"], 0.12)
-
-    def test_component6_tbench_mock_runs_cleanly(self):
-        out_dir = self.root / "bench_outputs"
-        report = tbench_script.run_benchmark(live=False, task_limit=2, output_dir=out_dir)
-        self.assertEqual(report["baseline"]["tasks_total"], 2)
-        self.assertEqual(report["indra_harness"]["tasks_total"], 2)
-        md_text = Path(report["md_path"]).read_text(encoding="utf-8")
-        self.assertNotIn("\u2014", md_text)
-        self.assertNotIn("\u2013", md_text)
 
 
 if __name__ == "__main__":

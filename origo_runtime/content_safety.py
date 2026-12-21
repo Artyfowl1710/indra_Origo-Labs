@@ -23,6 +23,8 @@ def scan_document(text):
         raise TypeError("Document text must be a string")
     if len(text) > MAX_SCAN_CHARS:
         return {"version": SCANNER_VERSION, "quarantined": True, "rules": ["scan_limit"]}
+    # Strip zero-width/control formatting, then collapse whitespace. Preserve
+    # newlines for bounded line patterns and role headers.
     normalized = unicodedata.normalize("NFKC", text)
     normalized = "".join(c for c in normalized if unicodedata.category(c) != "Cf")
     normalized = re.sub(r"[^\S\n]+", " ", normalized)

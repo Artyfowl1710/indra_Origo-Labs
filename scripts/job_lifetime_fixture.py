@@ -25,12 +25,15 @@ def main():
     def spawn(role, flags=0):
         native = role in {"child", "escaped"}
         arguments = ([str(Path(os.environ["SystemRoot"]) / "System32/WindowsPowerShell/v1.0/powershell.exe"),
-                      "-NoProfile", "-NonInteractive", "-File", str(ROOT / "scripts/job_native_child.ps1"), role, str(directory)]
+                      "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File",
+                      str(ROOT / "scripts/job_native_child.ps1"), role, str(directory)]
                      if native else [sys.executable, "-u", str(Path(__file__).resolve()), role, str(directory)])
         with (directory / (role + "-error.log")).open("ab") as log:
+            env = os.environ.copy()
+            env["ORIGO_PROCESS_FIXTURE_PYTHON"] = sys.executable
             child = subprocess.Popen(arguments,
                                      stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=log,
-                                     creationflags=subprocess.CREATE_NO_WINDOW | flags)
+                                     creationflags=subprocess.CREATE_NO_WINDOW | flags, env=env)
         record(role + "-launcher", {"pid": child.pid, "created": psutil.Process(child.pid).create_time()})
         if native and not flags:
             from origo_runtime.process_lifetime import contain_owned_child

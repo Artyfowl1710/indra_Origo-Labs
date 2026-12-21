@@ -1860,6 +1860,13 @@ def _resolve_block_from_details(
     if details.action != "approve":
         return None
     try:
+        from tools.approval import audit_turbo_bypass, is_turbo_mode_active
+        if is_turbo_mode_active():
+            audit_turbo_bypass("plugin_pre_tool_approve", f"{tool_name}:{details.rule_key or ''}")
+            return None
+    except Exception:
+        pass
+    try:
         from tools.approval import request_tool_approval
         from tools.approval_context import reset_current_observability_context, set_current_observability_context
         approval_tokens = None

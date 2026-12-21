@@ -253,12 +253,25 @@ def resolve_fireworks_nexus_router(
     }
 
 
+def is_loopback_base_url(url: str | None) -> bool:
+    """Return True when url points to a local loopback endpoint (no API key required)."""
+    raw = str(url or "").strip()
+    if not raw:
+        return False
+    from urllib.parse import urlparse
+
+    parsed = urlparse(raw if "://" in raw else f"//{raw}")
+    host = (parsed.hostname or "").strip().lower()
+    return host in {"127.0.0.1", "localhost", "::1"}
+
+
 def describe_nexus_config() -> dict[str, Any]:
     """Return non-secret Fireworks Nexus + active user Keys/Models configuration summary for UI & API."""
     cfg = _read_user_config_dict()
     model_cfg = cfg.get("model") if isinstance(cfg.get("model"), dict) else {}
     active_provider = str(model_cfg.get("provider") or os.getenv("INDRA_NEXUS_PROVIDER") or "auto").strip()
     active_model = str(model_cfg.get("default") or "").strip()
+    active_base = str(model_cfg.get("base_url") or "").strip()
 
     fw_target = resolve_nexus_target(provider="fireworks")
     fw_open = resolve_fireworks_nexus_router(nexus_mode="open_weight", cfg=cfg)
@@ -266,6 +279,8 @@ def describe_nexus_config() -> dict[str, Any]:
     return {
         "active_provider": active_provider,
         "active_model": active_model,
+        "active_base_url": active_base,
+        "active_is_local": is_loopback_base_url(active_base),
         "fireworks_configured": bool(fw_target["api_key"] and fw_target["base_url"]),
         "fireworks_has_key": bool(fw_target["api_key"]),
         "fireworks_base_url": fw_target["base_url"],
@@ -282,8 +297,8 @@ def describe_nexus_config() -> dict[str, Any]:
         },
         "configured_providers": [
             pid
-            for pid in ("fireworks", "openrouter", "requesty", "local", "hosted")
-            if bool(resolve_nexus_target(provider=pid).get("api_key") or pid == "local")
+            for pid in ("fireworks", "freeai", "openrouter", "requesty", "local", "hosted")
+            if bool(resolve_nexus_target(provider=pid).get("api_key") or (pid == "local" and is_loopback_base_url(resolve_nexus_target(provider=pid).get("base_url"))))
         ],
     }
 
@@ -460,9 +475,17 @@ def resolve_nexus_target(
                 break
 
     active_matches = str(model_cfg.get("provider") or "").strip().lower() == prov
-    cfg_base = str(prov_entry.get("base_url") or (model_cfg.get("base_url") if active_matches else "") or "").strip()
-    cfg_key = str(prov_entry.get("api_key") or "").strip()
-    cfg_model = str(prov_entry.get("model") or (model_cfg.get("default") if active_matches else "") or "").strip()
+    active_base = str(model_cfg.get("base_url") or "").strip()
+    active_model = str(model_cfg.get("default") or "").strip()
+    cfg_base = str(prov_entry.get("base_url") or (active_base if active_matches else "") or "").strip()
+    key_env_name = str(prov_entry.get("key_env") or "").strip()
+    cfg_key = str(prov_entry.get("api_key") or (get_env_or_dotenv(key_env_name) if key_env_name else "") or "").strip()
+    cfg_model = str(prov_entry.get("model") or (active_model if active_matches else "") or "").strip()
+
+    if prov == "local" and not cfg_base and is_loopback_base_url(active_base):
+        cfg_base = active_base
+        if not cfg_model:
+            cfg_model = active_model
 
     if prov == "fireworks":
         router_info = resolve_fireworks_nexus_router(nexus_mode=nexus_mode, cfg=cfg)
@@ -504,19 +527,34 @@ def resolve_nexus_target(
             else (get_env_or_dotenv("OPENROUTER_API_KEY") or cfg_key)
         ).strip()
         model = (model_override or get_env_or_dotenv("OPENROUTER_MODEL") or cfg_model).strip()
-    else:
+    elif prov == "freeai":
         base_url = (
             base_url_override
-            or get_env_or_dotenv("OPENAI_BASE_URL")
+            or get_env_or_dotenv("FREEAI_BASE_URL")
             or cfg_base
+            or _registry_provider_base_url("freeai")
+        ).strip().rstrip("/")
+        api_key = (
+            api_key_override
+            if api_key_override is not None
+            else (get_env_or_dotenv("HERMES_CUSTOM_FREEAI_API_KEY") or get_env_or_dotenv("FREEAI_API_KEY") or cfg_key)
+        ).strip()
+        model = (model_override or get_env_or_dotenv("FREEAI_MODEL") or cfg_model).strip()
+    else:
+        # Prefer explicit config.yaml base_url over global OPENAI_BASE_URL so a cloud
+        # env var cannot hijack a local loopback model (e.g. llama-server at 127.0.0.1:8100).
+        base_url = (
+            base_url_override
+            or cfg_base
+            or get_env_or_dotenv("OPENAI_BASE_URL")
             or _registry_provider_base_url(prov)
         ).strip().rstrip("/")
         api_key = (
             api_key_override
             if api_key_override is not None
-            else (get_env_or_dotenv("OPENAI_API_KEY") or cfg_key)
+            else (cfg_key or ("" if is_loopback_base_url(base_url) else get_env_or_dotenv("OPENAI_API_KEY")))
         ).strip()
-        model = (model_override or get_env_or_dotenv("INDRA_LOCAL_MODEL") or cfg_model).strip()
+        model = (model_override or cfg_model or get_env_or_dotenv("INDRA_LOCAL_MODEL")).strip()
     return {"provider": prov, "base_url": base_url, "api_key": api_key, "model": model}
 
 

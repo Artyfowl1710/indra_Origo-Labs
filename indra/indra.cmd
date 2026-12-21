@@ -1,9 +1,6 @@
 @echo off
 setlocal
 set "INDRA_ROOT=%~dp0"
-if not exist "%INDRA_ROOT%venv\Scripts\indra.exe" (
-  set "INDRA_ROOT=c:\Users\khatr\OneDrive\Desktop\SIH-26-main\"
-)
 set "HERMES_HOME=%INDRA_ROOT%SIH-26"
 set "DOCKER_CONFIG=%INDRA_ROOT%SIH-26\docker-config"
 set "HERMES_NODE=%INDRA_ROOT%.indra-runtime\node-v24.11.0-win-x64\node.exe"

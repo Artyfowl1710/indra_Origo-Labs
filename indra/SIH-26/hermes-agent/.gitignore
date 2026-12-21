@@ -1,3 +1,8 @@
-# The public repository root owns runtime exclusions.
+# Runtime artifacts are excluded by the repository root policy.
 node_modules/
 __pycache__/
+.env
+.venv/
+hermes_cli/web_dist/
+backend/models/
+.origo-test-temp/

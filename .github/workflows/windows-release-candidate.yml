@@ -1,0 +1,52 @@
+name: Windows release candidate
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-candidate:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.13'
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+
+      - name: Build the desktop web workspace
+        working-directory: indra/SIH-26/hermes-agent
+        run: |
+          npm ci
+          npm run build --workspace web
+
+      - name: Install verified release preparation dependencies
+        run: python -m pip install -r requirements-release.lock.txt
+
+      - name: Prepare pinned Windows runtime and model files
+        run: python packaging/prepare_windows.py
+
+      - name: Assemble and validate Windows candidate
+        run: python packaging/build_windows.py
+
+      - name: Upload candidate files for review
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: indra-setu-2.0.0-setu-windows-candidate
+          path: |
+            release-assets/Indra-Setup-2.0.0-setu.exe
+            release-assets/Indra-2.0.0-setu-windows-x64-portable.zip
+            release-assets/indra-setu-2.0.0-setu-source-bundle.zip
+            release-assets/SHA256SUMS.txt
+          if-no-files-found: warn
+          retention-days: 7

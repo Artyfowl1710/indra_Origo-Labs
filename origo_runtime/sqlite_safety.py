@@ -29,6 +29,7 @@ def configure_database(connection, *, prefer_wal=True):
     try:
         current = str(connection.execute("PRAGMA journal_mode").fetchone()[0]).lower()
         if current == "memory":
+            # In-memory databases have no disk WAL/reset/checkpoint race.
             selected = current
         elif current == requested:
             selected = current
@@ -36,11 +37,13 @@ def configure_database(connection, *, prefer_wal=True):
             try:
                 selected = str(connection.execute("PRAGMA journal_mode="+requested.upper()).fetchone()[0]).lower()
             except sqlite3.DatabaseError:
-                if requested != "wal":
-                    raise
+                if requested != "wal": raise
+                # Patched engines may still run on a filesystem without WAL.
                 selected = str(connection.execute("PRAGMA journal_mode=DELETE").fetchone()[0]).lower()
             if selected not in {requested, "delete"}:
                 raise DatabaseSafetyError("Unsafe database journal mode")
+        # NORMAL + rollback journal can lose durability on power failure. FULL
+        # is connection-local, so set it on readers and writers alike.
         connection.execute("PRAGMA synchronous=FULL")
         return selected
     except sqlite3.DatabaseError:

@@ -1,15 +1,17 @@
-# Indra 1.8.0-rc.1 · Windows x64 candidate
+# Indra 2.0.0-setu (Origo Labs)
 
-Native Indra desktop application by Origo Labs, with a bundled Python/Node/desktop runtime and an offline compact embedding model. Add your own hosted-provider key or separately configured local model endpoint. Large inference weights, personal profiles and paired phone accounts are excluded.
+**Indra Setu** is the local-first desktop AI harness and workstation from Origo Labs, built on a native Electron + Python/FastAPI core with verified tool execution, RBAC knowledge indexing, peer federation, Docker sandbox support, Computer Use (`cua-driver`), and a 27-skill compact pack tuned for small local models.
 
-The repository includes a 17-page user/developer handbook, a GitHub Pages workflow, curated UI screenshots, real recorded clips, the intentionally buggy checkout starter and a separate completed agent run with generated reports and tests.
+See [docs/INDEX.md](docs/INDEX.md) for the full architecture, user guide, local-model setup, security/permissions, and Nexus & Proof manuals, and [docs/RELEASE_NOTES_SETU.md](docs/RELEASE_NOTES_SETU.md) for detailed release changes and known risks.
 
-Download the installer for a per-user installation, or the portable ZIP. Compare your download's SHA-256 with SHA256SUMS.txt. The candidate is unsigned; no antivirus exclusions or TLS bypasses are supplied. The desktop owns its loopback backend and stores user state outside the installation directory. Uninstalling preserves the profile.
+## Highlights in 2.0.0-setu
+- **Dashboard terminal workspace pinning:** Dashboard-created terminal sessions now register their active workspace for both gateway and agent session IDs, so tool calls keep running from the selected project directory.
+- **Reliable local-model tool routing & context hygiene:** Dashboard chats preserve `terminal` and `file` tools, inject compact `Workspace & Output Rules`, gate `vision_analyze` on `supports_vision`, omit `reasoning_effort` for `supports_reasoning: false` / `off`, cap `read_file` inline without spillover loops, and enforce `identical_call` (warn 2 / halt 3) and `blocked_tool` (halt 2) guardrails.
+- **Strict artifact verification:** `POST /api/indra/workspace/artifacts/verify` verifies real `Path.is_file()` inside allowed workspace roots before rendering Preview chips (blocking traversal, URLs, and symlinks).
+- **27 bundled compact skills:** The reusable skill folders now live in the public `skills/` source tree and are copied into a fresh Indra profile on first launch. Existing profile skills are preserved. Coverage includes local web serving, CLI work, CSV/SQL, document and slide generation, debugging, security review, study help, and career materials.
+- **Windows Docker Sandbox & Computer Use:** Added Windows Docker Desktop discovery paths, 8s WSL2-safe daemon probing with image verification, and enabled `computer_use` (`cua-driver 0.24.0`).
+- **Turbo Mode, Knowledge Studio, Peers & Live Proof:** Zero-prompt `permission_mode == "turbo"` (keeping loop guardrails + Ed25519 audit logs active) and live `Nexus & Proof` telemetry.
 
-Read `INSTALL-FIRST.txt`. Offline retrieval's ONNX dependency needs the Microsoft Visual C++ v14 x64 Redistributable if your Windows PC does not already have it. The installation guide links directly to Microsoft's installer; the Microsoft runtime is not redistributed in this package. Python and Node are bundled.
-
-Validation scope and results are recorded in provenance/release-validation.json. Independent acceptance on a second physical Windows PC is still required. This is deliberately published as a prerelease, not a claim that every machine, optional connector or provider has been tested.
-
-The three-minute real-footage cut now includes the creator's English narration, in recording-time order, and a five-second city-animation opening. A separate 75-second X trailer uses a synthetic narrator and original synthesized music. The phone segment is a separate task; it does not establish successful execution of that task's generated program.
-
-Original upstream license notices and dependency versions are retained.
+## Release Notes & Security Scope
+- Source bundle excludes `data/`, `.env`, API keys, user profiles, paired accounts, `node_modules/`, `.indra-python/`, and large model weights.
+- Windows NSIS installer packaging reads `VERSION` dynamically. The current build host rejects the bundled NSIS compiler with WinError 623; no installer is claimed until the compiler succeeds. The build still creates a validated portable candidate and checksum when NSIS is unavailable.
