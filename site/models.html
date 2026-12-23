@@ -3,46 +3,61 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Indra K2-Horizon-3.7B v2 GGUF model on Hugging Face: download, llama-server flags, config.yaml, and evaluations.">
-  <title>Local Model (Hugging Face) | Indra Setu</title>
+  <meta name="theme-color" content="#09090b">
+  <meta name="description" content="Indra K2-Horizon-3.7B v2 GGUF on Hugging Face: download, llama-server launch flags, config.yaml, and evaluations.">
+  <title>Local Model (HF) | Indra Setu by Origo Labs</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@600;700;800&family=Roboto+Mono:ital,wght@0,500;0,600;0,700;1,700&family=TASA+Orbiter:wght@400..800&display=swap">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <header>
-    <div class="container nav">
-      <a class="brand" href="index.html">
-        <span class="brand-dot" aria-hidden="true"></span>
-        <span>Indra Setu</span>
-        <small>ORIGO LABS</small>
+  <header class="site-header">
+    <div class="header-inner">
+      <a href="index.html" class="brand" aria-label="Indra Setu by Origo Labs home">
+        <svg viewBox="0 0 48 48" class="brand-mark" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+          <circle cx="24" cy="24" r="21"></circle>
+          <circle cx="24" cy="24" r="15"></circle>
+          <path d="M24 5 40 32H8L24 5Zm0 38L8 16h32L24 43Z"></path>
+        </svg>
+        <span class="brand-word"><span>INDRA</span><span class="brand-sub">/ ORIGO LABS</span></span>
       </a>
-      <nav class="links" aria-label="Primary">
-        <a href="index.html">Overview</a>
-        <a href="index.html#demo">Demo Video</a>
-        <a href="models.html" aria-current="page">Local Model (HF)</a>
-        <a href="docs.html">Documentation</a>
-        <a href="https://github.com/Artyfowl1710/indra_Origo-Labs/releases/tag/v2.0.1-setu">Releases</a>
-        <a href="https://github.com/Artyfowl1710/indra_Origo-Labs">GitHub</a>
+      <nav class="primary-nav" aria-label="Primary">
+        <a href="index.html#demo" class="primary-link">Demo</a>
+        <a href="index.html#fixes" class="primary-link">v2.0.1 Fixes</a>
+        <a href="models.html" class="primary-link" aria-current="page">HF Model</a>
+        <a href="docs.html" class="primary-link">Docs</a>
+        <a href="https://github.com/Artyfowl1710/indra_Origo-Labs/releases/tag/v2.0.1-setu" class="primary-link">Releases</a>
+        <a href="https://github.com/Artyfowl1710/indra_Origo-Labs" class="primary-link">GitHub</a>
+        <span class="nav-sep">|</span>
+        <span class="nav-ver">v2.0.1-SETU</span>
       </nav>
     </div>
   </header>
 
-  <main class="container">
-    <section class="hero" style="padding-bottom:20px;">
-      <span class="eyebrow">Apache 2.0 &middot; 4-bit QLoRA &middot; Q4_K_M GGUF</span>
-      <h1>Indra <span class="grad">K2-Horizon-3.7B v2</span></h1>
-      <p class="lead">
-        Fine-tuned local tool-calling checkpoint built from <code>IFM/K2-Horizon-3.7B</code> specifically for Indra Setu and Hermes-style function calling on consumer 6 GB laptop GPUs at 32K context.
-      </p>
-      <div class="cta-row">
-        <a class="btn btn-hf" href="https://huggingface.co/Mihir1729/indra-k2-horizon-3.7b-v2-GGUF">Download on Hugging Face</a>
-        <a class="btn" href="https://huggingface.co/IFM/K2-Horizon-3.7B">Base Model (IFM/K2-Horizon-3.7B)</a>
+  <main>
+    <section class="arch-grid arch-section theme-dark hero-section" style="padding-bottom:64px;">
+      <div class="inner">
+        <div class="eyebrow"><span class="eyebrow-dot ember"></span><span>OPEN WEIGHTS &middot; APACHE 2.0 &middot; Q4_K_M GGUF</span></div>
+        <h1>Indra <span class="accent">K2-Horizon-3.7B v2</span></h1>
+        <p class="hero-lead">
+          4-bit QLoRA adaptation of <code>IFM/K2-Horizon-3.7B</code> fine-tuned for Indra Setu and Hermes-style tool calling on consumer 6 GB laptop GPUs at 32K context.
+        </p>
+        <div class="cta-row">
+          <a class="btn btn-ember" href="https://huggingface.co/Mihir1729/indra-k2-horizon-3.7b-v2-GGUF">Download on Hugging Face &rarr;</a>
+          <a class="btn" href="https://huggingface.co/IFM/K2-Horizon-3.7B">Base Model (IFM)</a>
+        </div>
       </div>
     </section>
 
-    <section>
-      <h2>1. Download &amp; Launch with llama.cpp</h2>
-      <div class="card">
-        <p>Requires <code>llama.cpp</code> build <strong>b13548 or newer</strong> (older builds fail with <code>unknown model architecture: 'k2-horizon'</code>).</p>
+    <section class="arch-grid arch-section theme-cream band">
+      <div class="inner">
+        <div class="section-head">
+          <div>
+            <div class="eyebrow"><span class="eyebrow-dot"></span><span>01 / DOWNLOAD &amp; SERVE</span></div>
+            <h2>Run locally with llama.cpp.</h2>
+          </div>
+        </div>
         <pre><code>hf download Mihir1729/indra-k2-horizon-3.7b-v2-GGUF `
   indra-k2-horizon-3.7b-v2-Q4_K_M.gguf --local-dir C:\models
 
@@ -54,12 +69,20 @@ C:\models\llama-bin\llama-server.exe `
   --ctx-size 32768 -np 1 `
   --flash-attn on --cache-type-k q8_0 --cache-type-v q8_0 `
   --jinja --reasoning-budget 0 --no-reasoning-preserve --temp 0.2</code></pre>
+        <div class="note-box">
+          <strong>Requirement:</strong> <code>llama.cpp</code> build <code>b13548</code> or newer (older builds fail with <code>unknown model architecture: 'k2-horizon'</code>).
+        </div>
       </div>
     </section>
 
-    <section>
-      <h2>2. Connect in Indra Setu <code>config.yaml</code></h2>
-      <div class="card">
+    <section class="arch-grid arch-section theme-dark band">
+      <div class="inner">
+        <div class="section-head">
+          <div>
+            <div class="eyebrow"><span class="eyebrow-dot"></span><span>02 / INDRA CONFIG.YAML</span></div>
+            <h2>Provider configuration.</h2>
+          </div>
+        </div>
         <pre><code>providers:
   my-quantized-klm:
     name: Local K2-3.7B v2
@@ -75,47 +98,38 @@ C:\models\llama-bin\llama-server.exe `
       </div>
     </section>
 
-    <section>
-      <h2>3. Held-Out Tool Calling Evaluation (N = 32)</h2>
-      <table>
-        <thead>
-          <tr><th>Metric</th><th>Base (IFM/K2-Horizon-3.7B)</th><th>v1 SFT</th><th>v2 SFT (this model)</th></tr>
-        </thead>
-        <tbody>
-          <tr><td>Tool accuracy</td><td>3.1%</td><td>68.8%</td><td><strong>90.6%</strong></td></tr>
-          <tr><td>Schema-valid rate</td><td>3.1%</td><td>68.8%</td><td><strong>90.6%</strong></td></tr>
-          <tr><td>Parse errors</td><td>21 / 32</td><td>&mdash;</td><td><strong>0 / 32</strong></td></tr>
-          <tr><td>Unnecessary tool calls</td><td>0.0%</td><td>33.3%</td><td><strong>0.0%</strong></td></tr>
-        </tbody>
-      </table>
-      <p class="sub-note" style="margin-top:12px;">
-        Exact McNemar test vs. base: 28 wins / 0 regressions (<code>p = 0.0</code>). Text-only model: pair with Qwen2-VL or OCR for image inputs.
-      </p>
-    </section>
-
-    <section>
-      <h2>4. Limitations &amp; Prompting Tips</h2>
-      <div class="grid">
-        <div class="card">
-          <h3>Keep Low Temp &amp; Low Reasoning</h3>
-          <p>Use <code>temperature=0.2</code>, <code>reasoning_effort=low</code>, and <code>--reasoning-budget 0 --no-reasoning-preserve</code> for crisp tool calls.</p>
+    <section class="arch-grid arch-section theme-cream band">
+      <div class="inner">
+        <div class="section-head">
+          <div>
+            <div class="eyebrow"><span class="eyebrow-dot"></span><span>03 / EVALUATION &middot; N = 32</span></div>
+            <h2>Held-out tool calling.</h2>
+          </div>
         </div>
-        <div class="card">
-          <h3>Windows Forward Slashes</h3>
-          <p>Indra's workspace rules instruct models to pass <code>C:/...</code> paths on Windows terminal calls to prevent Bash backslash stripping.</p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Metric</th><th>Base (IFM/K2-Horizon-3.7B)</th><th>v1 SFT</th><th>v2 SFT (this model)</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>Tool accuracy</td><td>3.1%</td><td>68.8%</td><td><strong>90.6%</strong></td></tr>
+              <tr><td>Schema-valid rate</td><td>3.1%</td><td>68.8%</td><td><strong>90.6%</strong></td></tr>
+              <tr><td>Parse errors</td><td>21 / 32</td><td>&mdash;</td><td><strong>0 / 32</strong></td></tr>
+              <tr><td>Unnecessary tool calls</td><td>0.0%</td><td>33.3%</td><td><strong>0.0%</strong></td></tr>
+            </tbody>
+          </table>
         </div>
-        <div class="card">
-          <h3>3.7B Q4 Scope</h3>
-          <p>Excels at 1-to-3-step tool execution, file edits, dark PPTX decks, and tests. For long 5+ step workflows, route to a larger model via Requesty, Cloudflare, or OpenRouter.</p>
-        </div>
+        <p class="section-lead" style="margin-top:20px;margin-bottom:0;">
+          Exact McNemar test vs. base: <strong>28 wins / 0 regressions</strong> (<code>p = 0.0</code>). Text-only model &mdash; pair with Qwen2-VL or OCR for image inputs.
+        </p>
       </div>
     </section>
   </main>
 
-  <footer>
-    <div class="container footer-row">
-      <span>Indra Setu &middot; Origo Labs &middot; Apache 2.0 Model / MIT App</span>
-      <span><a href="index.html">&larr; Back to Overview</a></span>
+  <footer class="site-footer">
+    <div class="footer-bottom" style="padding-top:0;border:none;">
+      <span>&copy; 2026 ORIGO LABS &middot; APACHE 2.0 MODEL / MIT APP</span>
+      <span><a href="index.html">&larr; BACK TO OVERVIEW</a></span>
     </div>
   </footer>
 </body>

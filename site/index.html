@@ -3,185 +3,347 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Indra Setu v2.0.1-setu by Origo Labs: local-first AI workstation, verified agent harness, demo video, and K2-Horizon-3.7B v2 GGUF model.">
-  <title>Indra Setu v2.0.1-setu | Origo Labs</title>
+  <meta name="theme-color" content="#09090b">
+  <meta name="description" content="Indra Setu v2.0.1-setu by Origo Labs: local-first AI agent harness for Windows with verified execution, demo video, and K2-Horizon-3.7B v2 GGUF.">
+  <title>Indra Setu by Origo Labs | Local-First Agent Harness</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@600;700;800&family=Roboto+Mono:ital,wght@0,500;0,600;0,700;1,700&family=TASA+Orbiter:wght@400..800&display=swap">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <header>
-    <div class="container nav">
-      <a class="brand" href="index.html">
-        <span class="brand-dot" aria-hidden="true"></span>
-        <span>Indra Setu</span>
-        <small>ORIGO LABS</small>
+  <a class="skip-link" href="#overview">Skip to content</a>
+
+  <header class="site-header">
+    <div class="header-inner">
+      <a href="index.html" class="brand" aria-label="Indra Setu by Origo Labs home">
+        <svg viewBox="0 0 48 48" class="brand-mark" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+          <circle cx="24" cy="24" r="21"></circle>
+          <circle cx="24" cy="24" r="15"></circle>
+          <path d="M24 5 40 32H8L24 5Zm0 38L8 16h32L24 43Z"></path>
+        </svg>
+        <span class="brand-word">
+          <span>INDRA</span>
+          <span class="brand-sub">/ ORIGO LABS</span>
+        </span>
       </a>
-      <nav class="links" aria-label="Primary">
-        <a href="index.html" aria-current="page">Overview</a>
-        <a href="#demo">Demo Video</a>
-        <a href="models.html">Local Model (HF)</a>
-        <a href="docs.html">Documentation</a>
-        <a href="https://github.com/Artyfowl1710/indra_Origo-Labs/releases/tag/v2.0.1-setu">Releases</a>
-        <a href="https://github.com/Artyfowl1710/indra_Origo-Labs">GitHub</a>
+      <nav class="primary-nav" aria-label="Primary">
+        <a href="#demo" class="primary-link">Demo</a>
+        <a href="#fixes" class="primary-link">v2.0.1 Fixes</a>
+        <a href="models.html" class="primary-link">HF Model</a>
+        <a href="docs.html" class="primary-link">Docs</a>
+        <a href="https://github.com/Artyfowl1710/indra_Origo-Labs/releases/tag/v2.0.1-setu" class="primary-link">Releases</a>
+        <a href="https://github.com/Artyfowl1710/indra_Origo-Labs" class="primary-link">GitHub</a>
+        <span class="nav-sep">|</span>
+        <span class="nav-ver">v2.0.1-SETU</span>
       </nav>
     </div>
   </header>
 
-  <main class="container">
-    <section class="hero">
-      <span class="eyebrow">Release v2.0.1-setu &middot; MIT License &middot; Local-First</span>
-      <h1>The <span class="grad">verified AI workstation</span> for local &amp; cloud models.</h1>
-      <p class="lead">
-        Run compact local GGUF models on your laptop GPU or route to Requesty, Cloudflare Workers AI, OpenRouter, and Ollama inside a native Electron desktop app &mdash; backed by hard tool guardrails, RBAC knowledge search, live SHA-256 proof trails, Docker sandboxing, and desktop Computer Use.
-      </p>
-      <div class="cta-row">
-        <a class="btn btn-primary" href="https://github.com/Artyfowl1710/indra_Origo-Labs/releases/tag/v2.0.1-setu">Download v2.0.1-setu Release</a>
-        <a class="btn btn-hf" href="https://huggingface.co/Mihir1729/indra-k2-horizon-3.7b-v2-GGUF">K2-Horizon-3.7B v2 on Hugging Face</a>
-        <a class="btn" href="docs.html">Read Documentation</a>
-      </div>
-      <p class="sub-note">
-        Prebuilt Windows x64 installer (unsigned) is available on <a href="https://github.com/Artyfowl1710/indra_Origo-Labs/releases/tag/v2.0.0-setu">v2.0.0-setu</a>; full patched source bundle, demo video, and checksums are on <a href="https://github.com/Artyfowl1710/indra_Origo-Labs/releases/tag/v2.0.1-setu">v2.0.1-setu</a>.
-      </p>
-    </section>
+  <main>
+    <!-- 01 / HERO (DARK) -->
+    <section id="overview" class="arch-grid arch-section theme-dark hero-section">
+      <div class="inner">
+        <div class="eyebrow">
+          <span class="eyebrow-dot" aria-hidden="true"></span>
+          <span>01 / RELEASE v2.0.1-SETU &middot; MIT LICENSE &middot; WINDOWS X64</span>
+        </div>
+        <h1>
+          A local-first harness<br>
+          <span class="accent">that proves its work.</span>
+        </h1>
+        <p class="hero-lead">
+          Indra Setu is Origo Labs' native Electron AI workstation. Run fine-tuned local GGUF models on your laptop GPU or route to Requesty, Cloudflare Workers AI, OpenRouter, and Ollama &mdash; backed by hard tool guardrails, RBAC knowledge search, live SHA-256 evidence trails, Docker sandboxing, and Computer Use.
+        </p>
+        <div class="cta-row">
+          <a class="btn btn-primary" href="https://github.com/Artyfowl1710/indra_Origo-Labs/releases/tag/v2.0.1-setu">Download v2.0.1-setu &rarr;</a>
+          <a class="btn btn-ember" href="https://huggingface.co/Mihir1729/indra-k2-horizon-3.7b-v2-GGUF">K2-Horizon-3.7B v2 (HF) &rarr;</a>
+          <a class="btn" href="docs.html">Documentation</a>
+        </div>
 
-    <section id="demo">
-      <h2>Watch Indra Setu in Action</h2>
-      <p class="section-sub">
-        Full walkthrough of Indra Setu running locally with tool execution, redesigned workspace home, permissions, and live evidence trails.
-      </p>
-      <div class="video-shell">
-        <video controls playsinline preload="metadata" src="https://github.com/Artyfowl1710/indra_Origo-Labs/releases/download/v2.0.1-setu/indra-v2.0.0-setu-demo.mp4">
-          Your browser does not support embedded MP4 playback.
-        </video>
-        <div class="video-meta">
-          <span>File: <code>indra-v2.0.0-setu-demo.mp4</code> (53.7 MB, hosted via GitHub Releases)</span>
-          <a href="https://github.com/Artyfowl1710/indra_Origo-Labs/releases/download/v2.0.1-setu/indra-v2.0.0-setu-demo.mp4">Download MP4 directly &rarr;</a>
-        </div>
-      </div>
-    </section>
-
-    <section id="whats-new">
-      <h2>What's New in v2.0.1-setu</h2>
-      <p class="section-sub">
-        Every bug caught during live local and cloud evaluations is fixed in this release, alongside Kaivalya Sonawane's redesigned Home workspace (PR #35).
-      </p>
-      <div class="grid">
-        <div class="card">
-          <span class="badge badge-info">UI &middot; PR #35</span>
-          <h3>Redesigned Home Workspace</h3>
-          <p>Stitch masthead, inline command bar, live connection status, starter prompts, and quick project launchers merged from PR #35 by Kaivalya Sonawane.</p>
-        </div>
-        <div class="card">
-          <span class="badge badge-ok">Reliability Fix</span>
-          <h3>Path-Doubling Guard</h3>
-          <p>Fixed <code>write_file</code> / <code>patch</code> nesting <code>outputs/X/outputs/X/</code> after <code>terminal cd</code> by re-anchoring repeated relative prefixes to the registered workspace root.</p>
-        </div>
-        <div class="card">
-          <span class="badge badge-ok">Reasoning Fix</span>
-          <h3>Thinking Mode Control</h3>
-          <p>Honors explicit <code>supports_reasoning: true</code> overrides and sends top-level <code>reasoning_effort</code> (<code>none</code> / <code>low</code>) for Requesty, Cloudflare Workers AI, and custom OpenAI-compatible routers.</p>
-        </div>
-        <div class="card">
-          <span class="badge badge-ok">Providers Fix</span>
-          <h3>Cloudflare HTTP 405 Check</h3>
-          <p>Validates Cloudflare Workers AI keys against <code>/ai/models/search?per_page=1</code> when <code>GET /models</code> returns HTTP 405, plus per-model <code>context_length</code> resolution.</p>
-        </div>
-        <div class="card">
-          <span class="badge badge-info">Agents &amp; Tools</span>
-          <h3>Direct Computer Use + Docker</h3>
-          <p>Un-deferred <code>computer_use</code> (<code>cua-driver</code>) so desktop actions are directly callable, with Windows Docker Desktop auto-discovery and 8s WSL2-safe probing.</p>
-        </div>
-        <div class="card">
-          <span class="badge badge-info">Approvals UX</span>
-          <h3>Turbo Clarify Fast-Path</h3>
-          <p>Fixed single-question batch <code>clarify</code> ID handling and multi-question card dismissal in <code>ConversationPage.tsx</code>, plus automatic Turbo Mode clarify fast-path.</p>
-        </div>
-      </div>
-    </section>
-
-    <section id="model-spotlight">
-      <h2>Recommended Local Model: Indra K2-Horizon-3.7B v2</h2>
-      <p class="section-sub">
-        Fine-tuned 4-bit QLoRA adaptation of <code>IFM/K2-Horizon-3.7B</code> (Apache 2.0), trained for Hermes/Indra tool calling on 6 GB laptop GPUs at 32K context.
-      </p>
-      <div class="model-box">
-        <div class="card">
-          <span class="badge badge-warn">Hugging Face GGUF &middot; 2.93 GB</span>
-          <h3>Mihir1729/indra-k2-horizon-3.7b-v2-GGUF</h3>
-          <ul class="clean">
-            <li><strong>File:</strong> <code>indra-k2-horizon-3.7b-v2-Q4_K_M.gguf</code></li>
-            <li><strong>Held-out Tool Accuracy (N=32):</strong> <strong>90.6%</strong> (up from 3.1% base; 0/32 parse errors)</li>
-            <li><strong>Unnecessary Tool Calls:</strong> <strong>0.0%</strong> (down from 33.3% in v1)</li>
-            <li><strong>Requirement:</strong> <code>llama.cpp</code> build <code>b13548</code> or newer</li>
-          </ul>
-          <div class="cta-row" style="margin-top:16px;margin-bottom:0;">
-            <a class="btn btn-hf" href="https://huggingface.co/Mihir1729/indra-k2-horizon-3.7b-v2-GGUF">Open on Hugging Face</a>
-            <a class="btn" href="models.html">Full Setup Guide</a>
+        <div class="meta-strip">
+          <div class="meta-cell">
+            <div class="meta-k">Local Tool Accuracy</div>
+            <div class="meta-v">90.6%</div>
+            <div class="meta-s">K2-3.7B v2 &middot; N=32 &middot; 0 parse errors</div>
+          </div>
+          <div class="meta-cell">
+            <div class="meta-k">Terminal-Bench 2.0</div>
+            <div class="meta-v">5 / 10</div>
+            <div class="meta-s">vs 4/10 baseline (Harbor 0.28.0)</div>
+          </div>
+          <div class="meta-cell">
+            <div class="meta-k">Built-In Skills</div>
+            <div class="meta-v">27</div>
+            <div class="meta-s">Compact local-model skill pack</div>
+          </div>
+          <div class="meta-cell">
+            <div class="meta-k">Dual-RBAC RAG</div>
+            <div class="meta-v">0 Leaks</div>
+            <div class="meta-s">Recall@3 1.0 &middot; 11.57 ms avg</div>
           </div>
         </div>
-        <div class="card">
-          <h3>Quick Download &amp; Serve</h3>
-          <pre><code>hf download Mihir1729/indra-k2-horizon-3.7b-v2-GGUF `
-  indra-k2-horizon-3.7b-v2-Q4_K_M.gguf --local-dir .
+      </div>
+    </section>
 
-$env:LLAMA_ARG_CHAT_TEMPLATE_KWARGS = '{"tool_call_format":"json","reasoning_effort":"low"}'
-.\llama-server.exe -m .\indra-k2-horizon-3.7b-v2-Q4_K_M.gguf `
-  --alias indra-k2-3.7b-q4km --host 127.0.0.1 --port 8100 `
-  --ctx-size 32768 -np 1 --flash-attn on `
-  --cache-type-k q8_0 --cache-type-v q8_0 `
-  --jinja --reasoning-budget 0 --no-reasoning-preserve --temp 0.2</code></pre>
+    <!-- 02 / DEMO VIDEO (DARK) -->
+    <section id="demo" class="arch-grid arch-section theme-dark band">
+      <div class="inner">
+        <div class="section-head">
+          <div>
+            <div class="eyebrow">
+              <span class="eyebrow-dot" aria-hidden="true"></span>
+              <span>02 / RECORDED RUN &middot; WALKTHROUGH</span>
+            </div>
+            <h2>Watch Indra Setu live.</h2>
+          </div>
+          <a class="btn" href="https://github.com/Artyfowl1710/indra_Origo-Labs/releases/download/v2.0.1-setu/indra-v2.0.0-setu-demo.mp4">Download MP4 (53.7 MB) &darr;</a>
+        </div>
+
+        <div class="video-frame">
+          <div class="video-bar">
+            <span class="video-bar-left"><span class="rec-dot" aria-hidden="true"></span> INDRA-V2.0.0-SETU-DEMO.MP4</span>
+            <span>HOSTED VIA GITHUB RELEASES &middot; RANGE STREAMING</span>
+          </div>
+          <video controls playsinline preload="metadata" src="https://github.com/Artyfowl1710/indra_Origo-Labs/releases/download/v2.0.1-setu/indra-v2.0.0-setu-demo.mp4">
+            Your browser does not support embedded MP4 playback.
+          </video>
+          <div class="video-foot">
+            <span>Indra Setu desktop walkthrough: local workspace, tool calls, permissions &amp; proof trails.</span>
+            <a href="https://github.com/Artyfowl1710/indra_Origo-Labs/releases/tag/v2.0.1-setu">Open v2.0.1-setu release &rarr;</a>
+          </div>
         </div>
       </div>
     </section>
 
-    <section id="benchmarks">
-      <h2>Measured Benchmarks</h2>
-      <p class="section-sub">Factual evaluations recorded against live local and cloud runs.</p>
-      <table>
-        <thead>
-          <tr><th>Evaluation</th><th>Configuration</th><th>Result</th></tr>
-        </thead>
-        <tbody>
-          <tr><td>Tool-calling eval (local K2-3.7B v2)</td><td><code>N=32</code> held-out prompts</td><td><strong>90.6%</strong> tool accuracy, 0/32 parse errors</td></tr>
-          <tr><td>Official <code>terminal-bench@2.0</code> (Harbor 0.28.0)</td><td>Stage 2, 10 tasks, <code>freeai auto/coding:free</code></td><td><strong>5/10 (50.0%)</strong> Indra vs 4/10 (40.0%) baseline</td></tr>
-          <tr><td>Local SOTA RAG &amp; Dual-RBAC</td><td>Hybrid retrieval + 32x binary quantization</td><td><strong>Recall@3 1.0</strong>, <strong>MRR@3 1.0</strong>, 0 RBAC leaks (11.57 ms avg)</td></tr>
-          <tr><td>Live 10-prompt desktop suite</td><td><code>indra-k2-3.7b-q4km</code> @ 127.0.0.1:8100</td><td><strong>7/10</strong> functional pass (RTX 3050 6 GB)</td></tr>
-          <tr><td>Requesty thinking-mode live probe</td><td><code>nvidia/nemotron-3-nano-omni-30b-a3b-reasoning</code></td><td><code>effort=none</code>: 0 reasoning tokens (3 out); <code>effort=low</code>: 20 out</td></tr>
-        </tbody>
-      </table>
+    <!-- 03 / WHAT'S NEW IN v2.0.1-SETU (CREAM) -->
+    <section id="fixes" class="arch-grid arch-section theme-cream band">
+      <div class="inner">
+        <div class="section-head">
+          <div>
+            <div class="eyebrow">
+              <span class="eyebrow-dot" aria-hidden="true"></span>
+              <span>03 / RELEASE NOTES &middot; v2.0.1-SETU</span>
+            </div>
+            <h2>What changed in v2.0.1-setu.</h2>
+          </div>
+          <a class="btn btn-primary" href="https://github.com/Artyfowl1710/indra_Origo-Labs/blob/main/RELEASE_NOTES.md">Full Changelog &rarr;</a>
+        </div>
+
+        <div class="hairline-grid">
+          <div class="cell">
+            <div class="cell-idx"><span>01</span><span class="cell-tag accent">PR #35</span></div>
+            <h3>Redesigned Home Workspace</h3>
+            <p>Merged Kaivalya Sonawane's redesigned <code>HomePage.tsx</code> with Stitch masthead, inline command bar, live connection status, starter prompts, and quick project launchers.</p>
+          </div>
+          <div class="cell">
+            <div class="cell-idx"><span>02</span><span class="cell-tag">Fixed</span></div>
+            <h3>Path-Doubling Guard</h3>
+            <p><code>tools/file_tools_paths.py</code> now re-anchors relative paths repeating the current subdir (or <code>outputs/</code>) after <code>terminal cd</code>, eliminating nested <code>outputs/X/outputs/X/</code> writes.</p>
+          </div>
+          <div class="cell">
+            <div class="cell-idx"><span>03</span><span class="cell-tag">Fixed</span></div>
+            <h3>Thinking Mode Control</h3>
+            <p><code>agent/reasoning_params.py</code> honors explicit <code>supports_reasoning: true</code> overrides and sends top-level <code>reasoning_effort</code> (<code>none</code> / <code>low</code>) to Requesty, Cloudflare Workers AI, and custom routers.</p>
+          </div>
+          <div class="cell">
+            <div class="cell-idx"><span>04</span><span class="cell-tag">Fixed</span></div>
+            <h3>Cloudflare HTTP 405 Check</h3>
+            <p>When <code>GET /models</code> returns HTTP 405 on Cloudflare Workers AI, <code>Test connection</code> verifies the token against <code>/ai/models/search?per_page=1</code> and guides manual model setup.</p>
+          </div>
+          <div class="cell">
+            <div class="cell-idx"><span>05</span><span class="cell-tag accent">Routing</span></div>
+            <h3>Per-Model Context Length</h3>
+            <p><code>agent/model_metadata.py</code> reads <code>providers.&lt;p&gt;.models.&lt;m&gt;.context_length</code> so cloud models keep 128K-262K windows instead of inheriting a local 32K cap.</p>
+          </div>
+          <div class="cell">
+            <div class="cell-idx"><span>06</span><span class="cell-tag accent">UX</span></div>
+            <h3>Computer Use &amp; Turbo Clarify</h3>
+            <p>Un-deferred <code>computer_use</code> (<code>cua-driver</code>), added Turbo Mode <code>clarify</code> fast-path, and fixed batch/multi-question clarify handling in <code>ConversationPage.tsx</code>.</p>
+          </div>
+        </div>
+      </div>
     </section>
 
-    <section id="features">
-      <h2>Core Architecture &amp; Capabilities</h2>
-      <div class="grid">
-        <div class="card">
-          <h3>27 Built-in Compact Skills</h3>
-          <p>Cross-OS CLI cheatsheet, detached localhost web serving, dark 16:9 PPTX decks, CSV/SQL EDA, secret scanning, Python debugging, study guides, and resume tools.</p>
+    <!-- 04 / LOCAL MODEL SPOTLIGHT - HUGGING FACE (DARK) -->
+    <section id="model" class="arch-grid arch-section theme-dark band">
+      <div class="inner">
+        <div class="section-head">
+          <div>
+            <div class="eyebrow">
+              <span class="eyebrow-dot ember" aria-hidden="true"></span>
+              <span>04 / OPEN WEIGHTS &middot; HUGGING FACE</span>
+            </div>
+            <h2>Indra K2-Horizon-3.7B v2.</h2>
+          </div>
+          <a class="btn btn-ember" href="https://huggingface.co/Mihir1729/indra-k2-horizon-3.7b-v2-GGUF">Open Model Card &rarr;</a>
         </div>
-        <div class="card">
-          <h3>Knowledge Studio + Dual-RBAC</h3>
-          <p>Index docs and executable code with SQL-enforced access rules (<code>read_allowed</code> | <code>execute_without_view</code> | <code>denied</code>) plus LAN peer federation.</p>
+
+        <div class="split">
+          <div>
+            <p class="section-lead" style="margin-bottom:18px;">
+              Fine-tuned 4-bit QLoRA adaptation of <code>IFM/K2-Horizon-3.7B</code> (Apache 2.0), trained for reliable Hermes/Indra tool calling on 6 GB laptop GPUs at 32K context.
+            </p>
+            <ul class="spec-list">
+              <li><span class="spec-k">Repository</span><span class="spec-v">Mihir1729/indra-k2-horizon-3.7b-v2-GGUF</span></li>
+              <li><span class="spec-k">GGUF File</span><span class="spec-v">indra-k2-horizon-3.7b-v2-Q4_K_M.gguf (2.93 GB)</span></li>
+              <li><span class="spec-k">Held-Out Tool Acc</span><span class="spec-v">90.6% (base: 3.1%, 0/32 parse errors)</span></li>
+              <li><span class="spec-k">Unnecessary Calls</span><span class="spec-v">0.0% (v1: 33.3%)</span></li>
+              <li><span class="spec-k">Runtime Req</span><span class="spec-v">llama.cpp b13548+</span></li>
+            </ul>
+            <div class="cta-row" style="margin-top:24px;">
+              <a class="btn btn-ember" href="https://huggingface.co/Mihir1729/indra-k2-horizon-3.7b-v2-GGUF">Download on Hugging Face &rarr;</a>
+              <a class="btn" href="models.html">Full Model Guide</a>
+            </div>
+          </div>
+
+          <div>
+            <pre><code># 1. Download Q4_K_M GGUF from Hugging Face
+hf download Mihir1729/indra-k2-horizon-3.7b-v2-GGUF `
+  indra-k2-horizon-3.7b-v2-Q4_K_M.gguf --local-dir C:\models
+
+# 2. Launch llama-server at 32K context (Q8 KV cache)
+$env:LLAMA_ARG_CHAT_TEMPLATE_KWARGS = '{"tool_call_format":"json","reasoning_effort":"low"}'
+C:\models\llama-bin\llama-server.exe `
+  -m C:\models\indra-k2-horizon-3.7b-v2-Q4_K_M.gguf `
+  --alias indra-k2-3.7b-q4km `
+  --host 127.0.0.1 --port 8100 `
+  --ctx-size 32768 -np 1 `
+  --flash-attn on --cache-type-k q8_0 --cache-type-v q8_0 `
+  --jinja --reasoning-budget 0 --no-reasoning-preserve --temp 0.2</code></pre>
+            <div class="note-box">
+              <strong>Text-only model:</strong> pair with Qwen2-VL or OCR for image inputs. Use forward slashes (<code>C:/...</code>) in Windows terminal commands to avoid shell escaping failures.
+            </div>
+          </div>
         </div>
-        <div class="card">
-          <h3>Nexus &amp; Proof Trails</h3>
-          <p>Live <code>state.db</code> telemetry, <code>verification_evidence.db</code> receipts, Ed25519 hash-chained audit logs, and disk-verified artifact previews.</p>
+      </div>
+    </section>
+
+    <!-- 05 / BENCHMARKS & ARCHITECTURE (CREAM) -->
+    <section id="benchmarks" class="arch-grid arch-section theme-cream band">
+      <div class="inner">
+        <div class="section-head">
+          <div>
+            <div class="eyebrow">
+              <span class="eyebrow-dot" aria-hidden="true"></span>
+              <span>05 / MEASURED EVIDENCE &middot; NO MARKETING NUMBERS</span>
+            </div>
+            <h2>Verified benchmarks.</h2>
+          </div>
+          <a class="btn" href="docs.html">Explore Architecture &rarr;</a>
         </div>
-        <div class="card">
-          <h3>Human-in-the-Loop &amp; Turbo</h3>
-          <p>Switch cleanly between Ask, Allow for Me, and zero-prompt Turbo Mode while keeping loop guardrails and audit logging active.</p>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Evaluation</th><th>Configuration</th><th>Measured Result</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>Tool-calling eval (local K2-3.7B v2)</td><td><code>N=32</code> held-out prompts</td><td><strong>90.6%</strong> tool accuracy, <code>0/32</code> parse errors, <code>0.0%</code> unnecessary calls</td></tr>
+              <tr><td>Official <code>terminal-bench@2.0</code> (Harbor 0.28.0)</td><td>Stage 2, 10 tasks, <code>freeai auto/coding:free</code></td><td><strong>5/10 (50.0%)</strong> Indra vs 4/10 (40.0%) baseline</td></tr>
+              <tr><td>Local SOTA RAG &amp; Dual-RBAC</td><td>Hybrid retrieval + 32x binary quantization</td><td><strong>Recall@3 1.0</strong>, <strong>MRR@3 1.0</strong>, <code>0</code> RBAC leaks (<code>11.57 ms</code> avg)</td></tr>
+              <tr><td>Live 10-prompt desktop suite</td><td><code>indra-k2-3.7b-q4km</code> @ <code>127.0.0.1:8100</code></td><td><strong>7/10</strong> functional pass on RTX 3050 6 GB</td></tr>
+              <tr><td>Requesty thinking-mode live probe</td><td><code>nvidia/nemotron-3-nano-omni-30b-a3b-reasoning</code></td><td><code>effort=none</code>: 0 reasoning tokens (<code>3</code> out); <code>effort=low</code>: <code>20</code> out</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="hairline-grid cols-4" style="margin-top:32px;">
+          <div class="cell">
+            <div class="cell-idx"><span>A1</span></div>
+            <h3>27 Compact Skills</h3>
+            <p>CLI cheatsheet, localhost web server, dark 16:9 PPTX, CSV/SQL EDA, secret scanning, debugging &amp; study tools.</p>
+          </div>
+          <div class="cell">
+            <div class="cell-idx"><span>A2</span></div>
+            <h3>Dual-RBAC + Peers</h3>
+            <p>SQL-enforced <code>read_allowed</code> / <code>execute_without_view</code> / <code>denied</code> ACL rules with LAN peer federation.</p>
+          </div>
+          <div class="cell">
+            <div class="cell-idx"><span>A3</span></div>
+            <h3>Nexus &amp; Proof</h3>
+            <p>Live <code>state.db</code> telemetry, <code>verification_evidence.db</code> receipts, Ed25519 audit logs &amp; verified artifact chips.</p>
+          </div>
+          <div class="cell">
+            <div class="cell-idx"><span>A4</span></div>
+            <h3>Ask / Allow / Turbo</h3>
+            <p>Switch cleanly from strict human approvals to zero-prompt Turbo Mode while keeping loop guardrails active.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 06 / DOWNLOAD & RELEASE STATUS (DARK) -->
+    <section id="download" class="arch-grid arch-section theme-dark band">
+      <div class="inner">
+        <div class="section-head">
+          <div>
+            <div class="eyebrow">
+              <span class="eyebrow-dot" aria-hidden="true"></span>
+              <span>06 / DOWNLOAD &middot; WINDOWS X64</span>
+            </div>
+            <h2>Get Indra Setu.</h2>
+          </div>
+        </div>
+
+        <div class="hairline-grid cols-2">
+          <div class="cell">
+            <div class="cell-idx"><span>LATEST RELEASE</span><span class="cell-tag">v2.0.1-SETU</span></div>
+            <h3>Source Bundle + Demo Video + Checksums</h3>
+            <p>Includes all v2.0.1-setu code fixes, PR #35 HomePage redesign, <code>indra-v2.0.0-setu-demo.mp4</code>, and <code>SHA256SUMS.txt</code>. Excludes private state, keys, and model weights.</p>
+            <a class="cell-link" href="https://github.com/Artyfowl1710/indra_Origo-Labs/releases/tag/v2.0.1-setu">Open v2.0.1-setu Release &rarr;</a>
+          </div>
+          <div class="cell">
+            <div class="cell-idx"><span>WINDOWS INSTALLER</span><span class="cell-tag ember">UNSIGNED</span></div>
+            <h3>Prebuilt Setup EXE (v2.0.0-setu)</h3>
+            <p>Download <code>Indra-Setup-2.0.0-setu.exe</code> (341 MB) and verify SHA-256 before running. SmartScreen warns on unsigned builds until an OV/EV certificate is configured.</p>
+            <a class="cell-link" href="https://github.com/Artyfowl1710/indra_Origo-Labs/releases/tag/v2.0.0-setu">Open v2.0.0-setu Installer &rarr;</a>
+          </div>
         </div>
       </div>
     </section>
   </main>
 
-  <footer>
-    <div class="container footer-row">
-      <span>Indra Setu &middot; Origo Labs &middot; MIT License</span>
-      <span>
-        <a href="docs.html">Documentation</a> &middot;
-        <a href="models.html">Local Model (HF)</a> &middot;
-        <a href="https://github.com/Artyfowl1710/indra_Origo-Labs">GitHub</a> &middot;
-        <a href="https://github.com/Artyfowl1710/indra_Origo-Labs/releases">Releases</a>
-      </span>
+  <footer class="site-footer">
+    <div class="footer-grid">
+      <div class="footer-col">
+        <a href="index.html" class="brand" style="margin-bottom:14px;">
+          <svg viewBox="0 0 48 48" class="brand-mark" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+            <circle cx="24" cy="24" r="21"></circle>
+            <circle cx="24" cy="24" r="15"></circle>
+            <path d="M24 5 40 32H8L24 5Zm0 38L8 16h32L24 43Z"></path>
+          </svg>
+          <span class="brand-word"><span>INDRA</span><span class="brand-sub">/ ORIGO LABS</span></span>
+        </a>
+        <p style="font-size:0.9rem;color:var(--muted-dark);max-width:340px;margin:0;">
+          Local-first AI agent harness built by Origo Labs. Run open weights on your machine or route safely to cloud providers.
+        </p>
+      </div>
+      <div class="footer-col">
+        <h4>Product</h4>
+        <a href="#demo">Demo Video</a>
+        <a href="#fixes">v2.0.1 Fixes</a>
+        <a href="models.html">Local Model (HF)</a>
+        <a href="#benchmarks">Benchmarks</a>
+      </div>
+      <div class="footer-col">
+        <h4>Documentation</h4>
+        <a href="docs.html">Docs Hub</a>
+        <a href="https://github.com/Artyfowl1710/indra_Origo-Labs/blob/main/docs/ARCHITECTURE.md">Architecture</a>
+        <a href="https://github.com/Artyfowl1710/indra_Origo-Labs/blob/main/docs/SECURITY_AND_PERMISSIONS.md">Security &amp; RBAC</a>
+        <a href="https://github.com/Artyfowl1710/indra_Origo-Labs/blob/main/docs/NEXUS_AND_PROOF.md">Nexus &amp; Proof</a>
+      </div>
+      <div class="footer-col">
+        <h4>Links</h4>
+        <a href="https://www.origolabs.in/">origolabs.in</a>
+        <a href="https://github.com/Artyfowl1710/indra_Origo-Labs">GitHub Repository</a>
+        <a href="https://github.com/Artyfowl1710/indra_Origo-Labs/releases">All Releases</a>
+        <a href="https://huggingface.co/Mihir1729/indra-k2-horizon-3.7b-v2-GGUF">Hugging Face Model</a>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <span>&copy; 2026 ORIGO LABS &middot; MIT LICENSE</span>
+      <span>INDRA SETU v2.0.1-SETU</span>
     </div>
   </footer>
 </body>
