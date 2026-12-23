@@ -45,10 +45,13 @@ class CustomProfile(ProviderProfile):
         if reasoning_config and isinstance(reasoning_config, dict):
             effort = (reasoning_config.get("effort") or "").strip().lower()
             if effort == "none" or reasoning_config.get("enabled", True) is False:
-                # Omit reasoning_effort entirely for non-thinking/off models so
+                # Only emit explicit disable flags when the model is declared
+                # reasoning-capable; omit for non-thinking/unset models so
                 # backends that reject unknown reasoning_effort never fail.
-                if _looks_like_ollama_endpoint(ctx.get("base_url")) and ctx.get("supports_reasoning") is True:
-                    extra_body["think"] = False
+                if ctx.get("supports_reasoning") is True:
+                    top_level["reasoning_effort"] = "none"
+                    if _looks_like_ollama_endpoint(ctx.get("base_url")):
+                        extra_body["think"] = False
             elif effort:
                 top_level["reasoning_effort"] = clamp_effort(effort, OPENAI_COMPAT_WIRE_EFFORTS)
         return extra_body, top_level

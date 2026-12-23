@@ -28,15 +28,21 @@ flowchart LR
 
 Local loopback URLs (`127.0.0.1`, `localhost`, `::1`) always take priority over global `OPENAI_BASE_URL` env vars inside `agent/fireworks_nexus.py`.
 
-## 3. Running a Local GGUF Model (`llama-server.exe`)
+## 3. Running Indra K2-Horizon-3.7B v2 (`llama-server.exe`)
 
-Recommended flags for compact tool-calling GGUF models (example: 3.7B Q4_K_M on port `8100`):
+Download the recommended fine-tuned GGUF from Hugging Face:
+- **Model repo:** [`Mihir1729/indra-k2-horizon-3.7b-v2-GGUF`](https://huggingface.co/Mihir1729/indra-k2-horizon-3.7b-v2-GGUF) (2.93 GB, Apache 2.0, `90.6%` tool accuracy on `N=32`)
+- **File:** `indra-k2-horizon-3.7b-v2-Q4_K_M.gguf`
+- **Requirement:** `llama.cpp` build `b13548` or newer
 
 ```powershell
+hf download Mihir1729/indra-k2-horizon-3.7b-v2-GGUF `
+  indra-k2-horizon-3.7b-v2-Q4_K_M.gguf --local-dir C:\models
+
 $env:LLAMA_ARG_CHAT_TEMPLATE_KWARGS = '{"tool_call_format":"json","reasoning_effort":"low"}'
 C:\models\llama-bin\llama-server.exe `
-  -m C:\models\<your-model>.gguf `
-  --alias <your-alias> `
+  -m C:\models\indra-k2-horizon-3.7b-v2-Q4_K_M.gguf `
+  --alias indra-k2-3.7b-q4km `
   --host 127.0.0.1 --port 8100 `
   --ctx-size 32768 -np 1 `
   --flash-attn on `
@@ -52,8 +58,7 @@ model:
   default: <your-alias>
   provider: <provider-name>
   base_url: http://127.0.0.1:8100/v1
-  max_tokens: 4096
-  context_length: 32768
+  max_tokens: 16384
 
 providers:
   <provider-name>:
@@ -95,6 +100,10 @@ tool_output:
 
 Notes:
 - `supports_vision: false` removes `vision_analyze` from outgoing tool schemas automatically.
+- Set `context_length` per model under `providers.<p>.models.<m>.context_length` so cloud models keep their full context window instead of inheriting a local 32K cap.
+- Set `supports_reasoning: true` on reasoning models served via Requesty, Cloudflare Workers AI, or custom OpenAI-compatible routers so `reasoning_effort` (`none` / `low`) is forwarded explicitly; set `supports_reasoning: false` on non-thinking local models to omit it.
+- Keep `model.max_tokens: 16384` (or higher) for reasoning models whose thinking tokens share `max_tokens`.
+- For Cloudflare Workers AI, set `discover_models: false` and add model IDs manually; `Test connection` automatically verifies keys via `/ai/models/search?per_page=1` when `GET /models` returns HTTP 405.
 - Per-model `temperature` under `providers.<p>.models.<m>.temperature` applies only to that model and never forces low temperature onto cloud models.
 - `tool_output` changes hot-reload automatically whenever `config.yaml` changes on disk.
 - Removing `browser` from `disabled_toolsets` enables interactive browser tools and `browser_guidance`.

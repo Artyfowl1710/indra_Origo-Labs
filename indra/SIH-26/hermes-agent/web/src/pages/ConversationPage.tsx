@@ -860,18 +860,26 @@ export default function ConversationPage({ isActive = true }: { isActive?: boole
   const handleRespondClarify = useCallback(async (answer: string, questionId?: string) => {
     if (!pendingClarify || !clientRef.current || !sessionRef.current) return;
     const rid = pendingClarify.requestId;
-    setPendingClarify(null);
-    setClarifyAnswer("");
+    const effectiveQid = questionId || (pendingClarify.questions?.length === 1 ? pendingClarify.questions[0].qid : undefined);
+    const isMulti = (pendingClarify.questions?.length || 0) > 1 && Boolean(effectiveQid);
+    if (!isMulti) {
+      setPendingClarify(null);
+      setClarifyAnswer("");
+    }
     try {
       const payload: Record<string, unknown> = {
         session_id: sessionRef.current,
         request_id: rid,
         answer,
       };
-      if (questionId) {
-        payload.question_id = questionId;
+      if (effectiveQid) {
+        payload.question_id = effectiveQid;
       }
-      await clientRef.current.request("clarify.respond", payload);
+      const res = await clientRef.current.request<{ status?: string; remaining?: string[] }>("clarify.respond", payload);
+      if (isMulti && (!res?.remaining || res.remaining.length === 0)) {
+        setPendingClarify(null);
+        setClarifyAnswer("");
+      }
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Failed to answer question.");
     }

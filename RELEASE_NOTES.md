@@ -1,17 +1,30 @@
-# Indra 2.0.0-setu (Origo Labs)
+# Indra Setu `2.0.1-setu` (Origo Labs)
 
 **Indra Setu** is the local-first desktop AI harness and workstation from Origo Labs, built on a native Electron + Python/FastAPI core with verified tool execution, RBAC knowledge indexing, peer federation, Docker sandbox support, Computer Use (`cua-driver`), and a 27-skill compact pack tuned for small local models.
 
-See [docs/INDEX.md](docs/INDEX.md) for the full architecture, user guide, local-model setup, security/permissions, and Nexus & Proof manuals, and [docs/RELEASE_NOTES_SETU.md](docs/RELEASE_NOTES_SETU.md) for detailed release changes and known risks.
+- **Project Site:** [artyfowl1710.github.io/indra_Origo-Labs](https://artyfowl1710.github.io/indra_Origo-Labs/)
+- **Demo Video:** [`indra-v2.0.0-setu-demo.mp4` (53.7 MB)](https://github.com/Artyfowl1710/indra_Origo-Labs/releases/download/v2.0.1-setu/indra-v2.0.0-setu-demo.mp4)
+- **Local Model (Hugging Face):** [`Mihir1729/indra-k2-horizon-3.7b-v2-GGUF`](https://huggingface.co/Mihir1729/indra-k2-horizon-3.7b-v2-GGUF)
+- **Full Manuals:** [docs/INDEX.md](docs/INDEX.md) and [docs/RELEASE_NOTES_SETU.md](docs/RELEASE_NOTES_SETU.md)
 
-## Highlights in 2.0.0-setu
-- **Dashboard terminal workspace pinning:** Dashboard-created terminal sessions now register their active workspace for both gateway and agent session IDs, so tool calls keep running from the selected project directory.
-- **Reliable local-model tool routing & context hygiene:** Dashboard chats preserve `terminal` and `file` tools, inject compact `Workspace & Output Rules`, gate `vision_analyze` on `supports_vision`, omit `reasoning_effort` for `supports_reasoning: false` / `off`, cap `read_file` inline without spillover loops, and enforce `identical_call` (warn 2 / halt 3) and `blocked_tool` (halt 2) guardrails.
-- **Strict artifact verification:** `POST /api/indra/workspace/artifacts/verify` verifies real `Path.is_file()` inside allowed workspace roots before rendering Preview chips (blocking traversal, URLs, and symlinks).
-- **27 bundled compact skills:** The reusable skill folders now live in the public `skills/` source tree and are copied into a fresh Indra profile on first launch. Existing profile skills are preserved. Coverage includes local web serving, CLI work, CSV/SQL, document and slide generation, debugging, security review, study help, and career materials.
-- **Windows Docker Sandbox & Computer Use:** Added Windows Docker Desktop discovery paths, 8s WSL2-safe daemon probing with image verification, and enabled `computer_use` (`cua-driver 0.24.0`).
-- **Turbo Mode, Knowledge Studio, Peers & Live Proof:** Zero-prompt `permission_mode == "turbo"` (keeping loop guardrails + Ed25519 audit logs active) and live `Nexus & Proof` telemetry.
+## What's New in `2.0.1-setu`
+- **Redesigned Home Workspace (PR #35 by Kaivalya Sonawane):** Stitch masthead, command bar, live connection status, starter prompts, and quick project launchers (`HomePage.tsx`, `indra.css`).
+- **Path-doubling fix (`tools/file_tools_paths.py`):** Prevents `write_file` / `patch` from creating nested `outputs/X/outputs/X/` directories after `terminal cd` moves the recorded shell cwd inside a subdirectory of the registered workspace root.
+- **Thinking-mode & `reasoning_effort` fix:** `agent/reasoning_params.py` now honors explicit `supports_reasoning: true` overrides, `agent/transports/chat_completions.py` sends top-level `reasoning_effort` (`none` / `low`) for non-OpenRouter OpenAI-compatible routers (Requesty, Cloudflare Workers AI), and `plugins/model-providers/custom/__init__.py` emits `reasoning_effort: "none"` when explicitly disabled on reasoning-capable models.
+- **Cloudflare Workers AI HTTP 405 validation (`hermes_cli/web_routers/config_env.py`):** When `GET /models` returns HTTP 405, Cloudflare endpoints verify auth via `/ai/models/search?per_page=1` and explain how to add model IDs manually.
+- **Per-model `context_length` (`agent/model_metadata.py`):** Reads `providers.<p>.models.<m>.context_length` so cloud models are no longer capped by local 32K defaults.
+- **Direct Computer Use + Turbo Clarify UX:** Un-deferred `computer_use` (`tools/tool_search.py`), added Turbo Mode `clarify` fast-path (`tui_gateway/server.py`), and fixed batch/multi-question clarify handling (`ConversationPage.tsx`).
+- **GitHub Pages + Documentation Refresh:** Added `.github/workflows/pages.yml` and static site under `site/` with embedded demo video and Hugging Face model documentation.
+- **Regression Tests:** Added `tests/tools/test_path_doubling_and_reasoning_fix.py` and updated `tests/test_partA_25skills.py` to avoid failing in CI when local private `data/indra-auto-home/config.yaml` is absent.
 
-## Release Notes & Security Scope
-- Source bundle excludes `data/`, `.env`, API keys, user profiles, paired accounts, `node_modules/`, `.indra-python/`, and large model weights.
-- Windows NSIS installer packaging reads `VERSION` dynamically. The current build host rejects the bundled NSIS compiler with WinError 623; no installer is claimed until the compiler succeeds. The build still creates a validated portable candidate and checksum when NSIS is unavailable.
+## Carried Over from `2.0.0-setu`
+- Dashboard terminal workspace pinning, `Workspace & Output Rules`, `read_file` budget cap, `identical_call` (warn 2 / halt 3) and `blocked_tool` (halt 2) guardrails.
+- Strict artifact verification (`POST /api/indra/workspace/artifacts/verify`).
+- 27 bundled compact skills seeded safely into new profiles.
+- Windows Docker Desktop discovery + 8s WSL2-safe daemon/image probing.
+- Zero-prompt `permission_mode == "turbo"` with loop guardrails + Ed25519 audit logging active.
+
+## Release Assets & Packaging Notes
+- **`v2.0.1-setu`** ships the patched source bundle (`indra-setu-2.0.1-setu-source-bundle.zip`), walkthrough demo video (`indra-v2.0.0-setu-demo.mp4`), and `SHA256SUMS.txt`.
+- The unsigned Windows x64 NSIS installer from the previous build remains downloadable at [`v2.0.0-setu`](https://github.com/Artyfowl1710/indra_Origo-Labs/releases/tag/v2.0.0-setu) (NSIS compiler was not present in the local PATH for a `2.0.1-setu` EXE rebuild).
+- Source bundles exclude `data/`, `.env`, API keys, user profiles, paired accounts, `node_modules/`, `.indra-python/`, and model weights.

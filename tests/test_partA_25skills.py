@@ -143,7 +143,23 @@ class TestPartAHarnessFixes(unittest.TestCase):
         import yaml
         from agent.reasoning_params import lookup_supports_reasoning
 
-        cfg = yaml.safe_load((ROOT / "data" / "indra-auto-home" / "config.yaml").read_text(encoding="utf-8"))
+        cfg_path = ROOT / "data" / "indra-auto-home" / "config.yaml"
+        if cfg_path.is_file():
+            cfg = yaml.safe_load(cfg_path.read_text(encoding="utf-8"))
+        else:
+            # CI does not check in private local data/indra-auto-home/config.yaml.
+            cfg = {
+                "providers": {
+                    "my-ollama": {
+                        "models": {
+                            "hermes-3-llama-8b:latest": {"supports_reasoning": False},
+                            "origo-gemma2:latest": {"supports_reasoning": False},
+                        }
+                    },
+                    "origo-local": {"models": {"origo-vision": {"supports_reasoning": False}}},
+                    "my-quantized-klm": {"models": {"indra-k2-3.7b-q4km": {"temperature": 0.2}}},
+                }
+            }
         self.assertIs(lookup_supports_reasoning("my-ollama", "hermes-3-llama-8b:latest", cfg), False)
         self.assertIs(lookup_supports_reasoning("my-ollama", "origo-gemma2:latest", cfg), False)
         self.assertIs(lookup_supports_reasoning("origo-local", "origo-vision", cfg), False)

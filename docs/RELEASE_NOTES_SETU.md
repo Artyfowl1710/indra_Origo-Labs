@@ -1,8 +1,19 @@
-# Indra Setu Release Notes (2.0.0-setu)
+# Indra Setu Release Notes (2.0.1-setu)
 
 **Indra Setu** is the Origo Labs local-first Windows desktop release, with project-pinned terminal sessions, compact built-in skills, hardened Docker support, and a Python/Electron runtime.
 
-## Release Highlights
+## Release Highlights in 2.0.1-setu
+
+- **Redesigned Home Workspace (PR #35 by Kaivalya Sonawane)**: Updated `HomePage.tsx` and `indra.css` with Stitch masthead, inline command bar, live connection status, starter prompts, and quick project launchers.
+- **Path-Doubling Guard (`tools/file_tools_paths.py`)**: Added `_reanchor_if_doubled_subdir()` so relative paths repeating the current subdir prefix (or `outputs/`) after `terminal cd` re-anchor to the registered workspace root instead of creating `outputs/X/outputs/X/`.
+- **Thinking Mode / `reasoning_effort` Control**: `agent/reasoning_params.py` now honors explicit `supports_reasoning: true` overrides, `agent/transports/chat_completions.py` sends top-level `reasoning_effort` (`none` / `low`) on non-OpenRouter OpenAI-compatible routers (Requesty, Cloudflare Workers AI), and `plugins/model-providers/custom/__init__.py` emits `reasoning_effort: "none"` when explicitly disabled on reasoning-capable models.
+- **Cloudflare Workers AI HTTP 405 Validation**: `hermes_cli/web_routers/config_env.py` probes `/ai/models/search?per_page=1` when `GET /models` returns HTTP 405 on Cloudflare endpoints.
+- **Per-Model Context Length (`agent/model_metadata.py`)**: Reads `providers.<p>.models.<m>.context_length` so cloud models keep full context windows.
+- **Direct Computer Use & Turbo Clarify UX**: Un-deferred `computer_use` (`tools/tool_search.py`), added Turbo Mode `clarify` fast-path (`tui_gateway/server.py`), and fixed batch/multi-question clarify handling (`ConversationPage.tsx`).
+- **Demo Video, Hugging Face Model & GitHub Pages**: Published walkthrough video (`indra-v2.0.0-setu-demo.mp4`), linked [`Mihir1729/indra-k2-horizon-3.7b-v2-GGUF`](https://huggingface.co/Mihir1729/indra-k2-horizon-3.7b-v2-GGUF), and added `.github/workflows/pages.yml` + `site/` for [artyfowl1710.github.io/indra_Origo-Labs](https://artyfowl1710.github.io/indra_Origo-Labs/).
+- **Regression Tests**: Added `tests/tools/test_path_doubling_and_reasoning_fix.py`.
+
+## Prior Highlights (2.0.0-setu)
 
 0. **Dashboard Terminal Workspace Pinning**: Dashboard-created terminal sessions register the active workspace under both gateway and agent session IDs, keeping terminal tool calls in the selected project directory.
 

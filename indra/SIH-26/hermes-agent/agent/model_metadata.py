@@ -1862,6 +1862,25 @@ def get_model_context_length(
     ctx = _config_override_context_length(model, base_url, provider, custom_providers)
     if ctx is not None:
         return ctx
+    # Per-model context_length under providers.<name>.models.<model> (e.g. local GGUF 32K)
+    try:
+        from hermes_cli.config import load_config_readonly
+        _cfg = load_config_readonly()
+        _provs = _cfg.get("providers") if isinstance(_cfg, dict) else None
+        if isinstance(_provs, dict):
+            _p_raw = str(provider or "").strip()
+            _p_cands = [_p_raw]
+            if _p_raw.startswith("custom:") and _p_raw[7:]:
+                _p_cands.append(_p_raw[7:])
+            for _pn in _p_cands:
+                _pe = _provs.get(_pn)
+                _pm = (_pe.get("models") if isinstance(_pe, dict) else None)
+                _me = (_pm.get(model) if isinstance(_pm, dict) else None)
+                _mc = _me.get("context_length") if isinstance(_me, dict) else None
+                if isinstance(_mc, int) and not isinstance(_mc, bool) and _mc > 0:
+                    return _mc
+    except Exception:
+        pass
     # Malformed URLs (unmatched IPv6 bracket) make urllib.parse raise; treat them as unknown so
     # the inference layer reports the configuration error itself.
     if base_url:

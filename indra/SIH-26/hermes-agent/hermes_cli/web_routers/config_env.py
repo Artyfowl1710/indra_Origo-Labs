@@ -643,6 +643,42 @@ async def validate_custom_endpoint(body: CustomEndpointUpdate):
 
     if resp.status_code in (401, 403):
         return {"ok": False, "reachable": True, "message": "The endpoint rejected the API key.", "models": []}
+    if resp.status_code == 405:
+        import re
+
+        cf_match = re.match(
+            r"^https://api\.cloudflare\.com/client/v4/accounts/([^/]+)/ai/v1$",
+            base_url,
+            re.IGNORECASE,
+        )
+        if cf_match and body.api_key and body.api_key.strip():
+            acct = cf_match.group(1)
+            search_url = f"https://api.cloudflare.com/client/v4/accounts/{acct}/ai/models/search?per_page=1"
+            try:
+                async with httpx.AsyncClient(timeout=httpx.Timeout(8.0)) as client:
+                    cf_resp = await client.get(search_url, headers=headers)
+            except Exception:
+                return {
+                    "ok": False,
+                    "reachable": False,
+                    "message": "Endpoint returned HTTP 405 on GET /models and Cloudflare verification timed out.",
+                    "models": [],
+                }
+            if cf_resp.status_code in (401, 403):
+                return {"ok": False, "reachable": True, "message": "The endpoint rejected the API key.", "models": []}
+            if cf_resp.is_success:
+                return {
+                    "ok": True,
+                    "reachable": True,
+                    "message": "Cloudflare Workers AI key verified (GET /models is unsupported; add model IDs manually).",
+                    "models": [],
+                }
+        return {
+            "ok": False,
+            "reachable": True,
+            "message": "Endpoint is reachable, but GET /models returned HTTP 405 (model listing unsupported). Enter a Model ID manually.",
+            "models": [],
+        }
     if not resp.is_success:
         return {"ok": False, "reachable": True, "message": f"Endpoint returned HTTP {resp.status_code}.", "models": []}
 

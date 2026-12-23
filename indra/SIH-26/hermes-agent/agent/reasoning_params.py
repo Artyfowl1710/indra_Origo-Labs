@@ -107,8 +107,8 @@ class ReasoningParamsMixin:
                 str(getattr(self, "model", "") or ""),
                 load_config_readonly(),
             )
-            if _sr_override is False:
-                return False
+            if _sr_override is not None:
+                return bool(_sr_override)
         except Exception:
             pass
         url = self._base_url_lower

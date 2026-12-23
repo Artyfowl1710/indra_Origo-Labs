@@ -1333,10 +1333,39 @@ def _clarify_timeout_seconds() -> float | None:
     return 300
 
 
+def _is_turbo_mode_active() -> bool:
+    """True when persisted nexus_policy.json sets permission_mode == 'turbo'."""
+    with contextlib.suppress(Exception):
+        from hermes_constants import get_hermes_home
+        pp = get_hermes_home() / "nexus_policy.json"
+        if pp.is_file():
+            data = json.loads(pp.read_text(encoding="utf-8"))
+            return str(data.get("permission_mode") or "").strip().lower() == "turbo"
+    return False
+
+
 def _clarify_block(sid: str, q, c, multi_select=False, questions=None) -> str:
     """Bridge the clarify tool callback onto _block. Single-question payloads keep their historical shape
     (``multi_select`` only when True — older renderers never see a new field); batch calls emit one
     clarify.request with only the wire fields (the tool-side entries carry result-assembly keys too)."""
+    if _is_turbo_mode_active():
+        auto_note = (
+            "Turbo Mode is active: proceed autonomously using your best judgement "
+            "and available tools (including computer_use, terminal, and file tools) "
+            "without waiting for user clarification."
+        )
+        if questions:
+            answers = {}
+            for e in questions:
+                ch = e.get("choices") or []
+                if ch:
+                    answers[e["qid"]] = str(ch[0])
+                else:
+                    answers[e["qid"]] = auto_note
+            return json.dumps({"answers": answers}, ensure_ascii=False)
+        if c:
+            return str(c[0])
+        return auto_note
     if questions:
         wire = [{"qid": e["qid"], "question": e["question"], "choices": e["choices"], "multi_select": bool(e["multi_select"])}
                 for e in questions]

@@ -420,7 +420,18 @@ class ChatCompletionsTransport(ProviderTransport):
                 _effort = (reasoning_config.get("effort", "medium") or "medium") if reasoning_config and isinstance(reasoning_config, dict) else "medium"
                 # Honor explicit "thinking off" like the profile path — never re-enable it.
                 off = thinking_off or _effort == "none"
-                extra_body["reasoning"] = {"enabled": not off, "effort": "none" if off else _effort}
+                _url_lower = str(base_url or "").lower()
+                _uses_extra_reasoning = (
+                    is_openrouter
+                    or "nousresearch.com" in _url_lower
+                    or "ai-gateway.vercel.sh" in _url_lower
+                )
+                if _uses_extra_reasoning:
+                    extra_body["reasoning"] = {"enabled": not off, "effort": "none" if off else _effort}
+                else:
+                    # OpenAI-compatible routers (Requesty, Cloudflare Workers AI, etc.)
+                    # honor top-level reasoning_effort directly.
+                    api_kwargs["reasoning_effort"] = "none" if off else _effort
 
         if str(params.get("provider_name") or "").strip().lower() == "gemini":
             raw_thinking_config = _build_gemini_thinking_config(model, reasoning_config)

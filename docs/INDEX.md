@@ -1,6 +1,10 @@
 # Indra Setu Documentation Index
 
-Welcome to the **Indra Setu (`2.0.0-setu`)** documentation suite. Every guide is written against the live repository code and includes Mermaid diagrams where architecture or control flow matters.
+Welcome to the **Indra Setu (`2.0.1-setu`)** documentation suite. Every guide is written against the live repository code and includes Mermaid diagrams where architecture or control flow matters.
+
+- **Website & Embedded Demo:** [artyfowl1710.github.io/indra_Origo-Labs](https://artyfowl1710.github.io/indra_Origo-Labs/)
+- **Demo Video (MP4):** [`indra-v2.0.0-setu-demo.mp4`](https://github.com/Artyfowl1710/indra_Origo-Labs/releases/download/v2.0.1-setu/indra-v2.0.0-setu-demo.mp4)
+- **Local Model (Hugging Face):** [`Mihir1729/indra-k2-horizon-3.7b-v2-GGUF`](https://huggingface.co/Mihir1729/indra-k2-horizon-3.7b-v2-GGUF)
 
 ## Reading Paths
 

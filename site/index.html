@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Indra Setu v2.0.1-setu by Origo Labs: local-first AI workstation, verified agent harness, demo video, and K2-Horizon-3.7B v2 GGUF model.">
+  <title>Indra Setu v2.0.1-setu | Origo Labs</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <div class="container nav">
+      <a class="brand" href="index.html">
+        <span class="brand-dot" aria-hidden="true"></span>
+        <span>Indra Setu</span>
+        <small>ORIGO LABS</small>
+      </a>
+      <nav class="links" aria-label="Primary">
+        <a href="index.html" aria-current="page">Overview</a>
+        <a href="#demo">Demo Video</a>
+        <a href="models.html">Local Model (HF)</a>
+        <a href="docs.html">Documentation</a>
+        <a href="https://github.com/Artyfowl1710/indra_Origo-Labs/releases/tag/v2.0.1-setu">Releases</a>
+        <a href="https://github.com/Artyfowl1710/indra_Origo-Labs">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="hero">
+      <span class="eyebrow">Release v2.0.1-setu &middot; MIT License &middot; Local-First</span>
+      <h1>The <span class="grad">verified AI workstation</span> for local &amp; cloud models.</h1>
+      <p class="lead">
+        Run compact local GGUF models on your laptop GPU or route to Requesty, Cloudflare Workers AI, OpenRouter, and Ollama inside a native Electron desktop app &mdash; backed by hard tool guardrails, RBAC knowledge search, live SHA-256 proof trails, Docker sandboxing, and desktop Computer Use.
+      </p>
+      <div class="cta-row">
+        <a class="btn btn-primary" href="https://github.com/Artyfowl1710/indra_Origo-Labs/releases/tag/v2.0.1-setu">Download v2.0.1-setu Release</a>
+        <a class="btn btn-hf" href="https://huggingface.co/Mihir1729/indra-k2-horizon-3.7b-v2-GGUF">K2-Horizon-3.7B v2 on Hugging Face</a>
+        <a class="btn" href="docs.html">Read Documentation</a>
+      </div>
+      <p class="sub-note">
+        Prebuilt Windows x64 installer (unsigned) is available on <a href="https://github.com/Artyfowl1710/indra_Origo-Labs/releases/tag/v2.0.0-setu">v2.0.0-setu</a>; full patched source bundle, demo video, and checksums are on <a href="https://github.com/Artyfowl1710/indra_Origo-Labs/releases/tag/v2.0.1-setu">v2.0.1-setu</a>.
+      </p>
+    </section>
+
+    <section id="demo">
+      <h2>Watch Indra Setu in Action</h2>
+      <p class="section-sub">
+        Full walkthrough of Indra Setu running locally with tool execution, redesigned workspace home, permissions, and live evidence trails.
+      </p>
+      <div class="video-shell">
+        <video controls playsinline preload="metadata" src="https://github.com/Artyfowl1710/indra_Origo-Labs/releases/download/v2.0.1-setu/indra-v2.0.0-setu-demo.mp4">
+          Your browser does not support embedded MP4 playback.
+        </video>
+        <div class="video-meta">
+          <span>File: <code>indra-v2.0.0-setu-demo.mp4</code> (53.7 MB, hosted via GitHub Releases)</span>
+          <a href="https://github.com/Artyfowl1710/indra_Origo-Labs/releases/download/v2.0.1-setu/indra-v2.0.0-setu-demo.mp4">Download MP4 directly &rarr;</a>
+        </div>
+      </div>
+    </section>
+
+    <section id="whats-new">
+      <h2>What's New in v2.0.1-setu</h2>
+      <p class="section-sub">
+        Every bug caught during live local and cloud evaluations is fixed in this release, alongside Kaivalya Sonawane's redesigned Home workspace (PR #35).
+      </p>
+      <div class="grid">
+        <div class="card">
+          <span class="badge badge-info">UI &middot; PR #35</span>
+          <h3>Redesigned Home Workspace</h3>
+          <p>Stitch masthead, inline command bar, live connection status, starter prompts, and quick project launchers merged from PR #35 by Kaivalya Sonawane.</p>
+        </div>
+        <div class="card">
+          <span class="badge badge-ok">Reliability Fix</span>
+          <h3>Path-Doubling Guard</h3>
+          <p>Fixed <code>write_file</code> / <code>patch</code> nesting <code>outputs/X/outputs/X/</code> after <code>terminal cd</code> by re-anchoring repeated relative prefixes to the registered workspace root.</p>
+        </div>
+        <div class="card">
+          <span class="badge badge-ok">Reasoning Fix</span>
+          <h3>Thinking Mode Control</h3>
+          <p>Honors explicit <code>supports_reasoning: true</code> overrides and sends top-level <code>reasoning_effort</code> (<code>none</code> / <code>low</code>) for Requesty, Cloudflare Workers AI, and custom OpenAI-compatible routers.</p>
+        </div>
+        <div class="card">
+          <span class="badge badge-ok">Providers Fix</span>
+          <h3>Cloudflare HTTP 405 Check</h3>
+          <p>Validates Cloudflare Workers AI keys against <code>/ai/models/search?per_page=1</code> when <code>GET /models</code> returns HTTP 405, plus per-model <code>context_length</code> resolution.</p>
+        </div>
+        <div class="card">
+          <span class="badge badge-info">Agents &amp; Tools</span>
+          <h3>Direct Computer Use + Docker</h3>
+          <p>Un-deferred <code>computer_use</code> (<code>cua-driver</code>) so desktop actions are directly callable, with Windows Docker Desktop auto-discovery and 8s WSL2-safe probing.</p>
+        </div>
+        <div class="card">
+          <span class="badge badge-info">Approvals UX</span>
+          <h3>Turbo Clarify Fast-Path</h3>
+          <p>Fixed single-question batch <code>clarify</code> ID handling and multi-question card dismissal in <code>ConversationPage.tsx</code>, plus automatic Turbo Mode clarify fast-path.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="model-spotlight">
+      <h2>Recommended Local Model: Indra K2-Horizon-3.7B v2</h2>
+      <p class="section-sub">
+        Fine-tuned 4-bit QLoRA adaptation of <code>IFM/K2-Horizon-3.7B</code> (Apache 2.0), trained for Hermes/Indra tool calling on 6 GB laptop GPUs at 32K context.
+      </p>
+      <div class="model-box">
+        <div class="card">
+          <span class="badge badge-warn">Hugging Face GGUF &middot; 2.93 GB</span>
+          <h3>Mihir1729/indra-k2-horizon-3.7b-v2-GGUF</h3>
+          <ul class="clean">
+            <li><strong>File:</strong> <code>indra-k2-horizon-3.7b-v2-Q4_K_M.gguf</code></li>
+            <li><strong>Held-out Tool Accuracy (N=32):</strong> <strong>90.6%</strong> (up from 3.1% base; 0/32 parse errors)</li>
+            <li><strong>Unnecessary Tool Calls:</strong> <strong>0.0%</strong> (down from 33.3% in v1)</li>
+            <li><strong>Requirement:</strong> <code>llama.cpp</code> build <code>b13548</code> or newer</li>
+          </ul>
+          <div class="cta-row" style="margin-top:16px;margin-bottom:0;">
+            <a class="btn btn-hf" href="https://huggingface.co/Mihir1729/indra-k2-horizon-3.7b-v2-GGUF">Open on Hugging Face</a>
+            <a class="btn" href="models.html">Full Setup Guide</a>
+          </div>
+        </div>
+        <div class="card">
+          <h3>Quick Download &amp; Serve</h3>
+          <pre><code>hf download Mihir1729/indra-k2-horizon-3.7b-v2-GGUF `
+  indra-k2-horizon-3.7b-v2-Q4_K_M.gguf --local-dir .
+
+$env:LLAMA_ARG_CHAT_TEMPLATE_KWARGS = '{"tool_call_format":"json","reasoning_effort":"low"}'
+.\llama-server.exe -m .\indra-k2-horizon-3.7b-v2-Q4_K_M.gguf `
+  --alias indra-k2-3.7b-q4km --host 127.0.0.1 --port 8100 `
+  --ctx-size 32768 -np 1 --flash-attn on `
+  --cache-type-k q8_0 --cache-type-v q8_0 `
+  --jinja --reasoning-budget 0 --no-reasoning-preserve --temp 0.2</code></pre>
+        </div>
+      </div>
+    </section>
+
+    <section id="benchmarks">
+      <h2>Measured Benchmarks</h2>
+      <p class="section-sub">Factual evaluations recorded against live local and cloud runs.</p>
+      <table>
+        <thead>
+          <tr><th>Evaluation</th><th>Configuration</th><th>Result</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Tool-calling eval (local K2-3.7B v2)</td><td><code>N=32</code> held-out prompts</td><td><strong>90.6%</strong> tool accuracy, 0/32 parse errors</td></tr>
+          <tr><td>Official <code>terminal-bench@2.0</code> (Harbor 0.28.0)</td><td>Stage 2, 10 tasks, <code>freeai auto/coding:free</code></td><td><strong>5/10 (50.0%)</strong> Indra vs 4/10 (40.0%) baseline</td></tr>
+          <tr><td>Local SOTA RAG &amp; Dual-RBAC</td><td>Hybrid retrieval + 32x binary quantization</td><td><strong>Recall@3 1.0</strong>, <strong>MRR@3 1.0</strong>, 0 RBAC leaks (11.57 ms avg)</td></tr>
+          <tr><td>Live 10-prompt desktop suite</td><td><code>indra-k2-3.7b-q4km</code> @ 127.0.0.1:8100</td><td><strong>7/10</strong> functional pass (RTX 3050 6 GB)</td></tr>
+          <tr><td>Requesty thinking-mode live probe</td><td><code>nvidia/nemotron-3-nano-omni-30b-a3b-reasoning</code></td><td><code>effort=none</code>: 0 reasoning tokens (3 out); <code>effort=low</code>: 20 out</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section id="features">
+      <h2>Core Architecture &amp; Capabilities</h2>
+      <div class="grid">
+        <div class="card">
+          <h3>27 Built-in Compact Skills</h3>
+          <p>Cross-OS CLI cheatsheet, detached localhost web serving, dark 16:9 PPTX decks, CSV/SQL EDA, secret scanning, Python debugging, study guides, and resume tools.</p>
+        </div>
+        <div class="card">
+          <h3>Knowledge Studio + Dual-RBAC</h3>
+          <p>Index docs and executable code with SQL-enforced access rules (<code>read_allowed</code> | <code>execute_without_view</code> | <code>denied</code>) plus LAN peer federation.</p>
+        </div>
+        <div class="card">
+          <h3>Nexus &amp; Proof Trails</h3>
+          <p>Live <code>state.db</code> telemetry, <code>verification_evidence.db</code> receipts, Ed25519 hash-chained audit logs, and disk-verified artifact previews.</p>
+        </div>
+        <div class="card">
+          <h3>Human-in-the-Loop &amp; Turbo</h3>
+          <p>Switch cleanly between Ask, Allow for Me, and zero-prompt Turbo Mode while keeping loop guardrails and audit logging active.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container footer-row">
+      <span>Indra Setu &middot; Origo Labs &middot; MIT License</span>
+      <span>
+        <a href="docs.html">Documentation</a> &middot;
+        <a href="models.html">Local Model (HF)</a> &middot;
+        <a href="https://github.com/Artyfowl1710/indra_Origo-Labs">GitHub</a> &middot;
+        <a href="https://github.com/Artyfowl1710/indra_Origo-Labs/releases">Releases</a>
+      </span>
+    </div>
+  </footer>
+</body>
+</html>

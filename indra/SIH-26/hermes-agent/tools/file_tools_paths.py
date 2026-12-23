@@ -169,12 +169,69 @@ def _resolve_base_dir(
     return _anchor(_host_text(root or os.getcwd(), container_paths), os.getcwd, container_paths)
 
 
+def _reanchor_if_doubled_subdir(
+    text: str, task_id: str, container_paths: bool
+) -> Path | PurePosixPath | None:
+    """Prevent ``outputs/X/outputs/X/file`` nesting when ``terminal cd`` moved
+    ``get_session_cwd(task_id)`` inside a subdirectory of the registered workspace root.
+
+    Returns the path anchored to the registered workspace root when a relative path
+    repeats the current subdirectory prefix (or repeats ``outputs/``), else ``None``.
+    """
+    if container_paths:
+        if posixpath.isabs(text):
+            return None
+        path_mod = posixpath
+        norm_cmp = lambda s: s
+    else:
+        import ntpath
+        path_mod = ntpath if sys.platform == "win32" else posixpath
+        if path_mod.isabs(text):
+            return None
+        norm_cmp = (lambda s: s.lower()) if sys.platform == "win32" else (lambda s: s)
+
+    try:
+        from tools.terminal_tool import get_session_cwd
+        recorded = get_session_cwd(task_id)
+    except Exception:
+        return None
+    override = _registered_task_cwd_override(task_id)
+    if not recorded or not override:
+        return None
+
+    rec_norm = str(_anchor(_host_text(recorded, container_paths), os.getcwd, container_paths))
+    ovr_norm = str(_anchor(_host_text(override, container_paths), os.getcwd, container_paths))
+    try:
+        rel_sub = path_mod.relpath(rec_norm, ovr_norm)
+    except ValueError:
+        return None
+    if rel_sub in ("", ".") or rel_sub.startswith("..") or path_mod.isabs(rel_sub):
+        return None
+
+    sep_re_parts = lambda p: [seg for seg in p.replace("\\", "/").split("/") if seg and seg != "."]
+    sub_parts = sep_re_parts(rel_sub)
+    fp_parts = sep_re_parts(text)
+    if not sub_parts or not fp_parts:
+        return None
+
+    sub_cmp = [norm_cmp(p) for p in sub_parts]
+    fp_cmp = [norm_cmp(p) for p in fp_parts]
+    repeats_full_subdir = len(fp_cmp) >= len(sub_cmp) and fp_cmp[: len(sub_cmp)] == sub_cmp
+    repeats_outputs = fp_cmp[0] == "outputs" and "outputs" in sub_cmp
+    if repeats_full_subdir or repeats_outputs:
+        return _anchor(text, lambda: ovr_norm, container_paths)
+    return None
+
+
 def _resolve_path_for_task(filepath: str, task_id: str = "default") -> Path | PurePosixPath:
     """Resolve *filepath* against the task's absolute base directory
     (absolute inputs are returned resolved-but-unanchored)."""
     container_paths = _uses_container_paths(task_id)
-    return _anchor(_host_text(filepath, container_paths),
-                   lambda: _resolve_base_dir(task_id, container_paths=container_paths), container_paths)
+    text = _host_text(filepath, container_paths)
+    reanchored = _reanchor_if_doubled_subdir(text, task_id, container_paths)
+    if reanchored is not None:
+        return reanchored
+    return _anchor(text, lambda: _resolve_base_dir(task_id, container_paths=container_paths), container_paths)
 
 
 

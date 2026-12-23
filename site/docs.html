@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Indra Setu v2.0.1-setu documentation hub: guides, architecture, security, Nexus & Proof, and v2.0.1 fixes.">
+  <title>Documentation | Indra Setu</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <div class="container nav">
+      <a class="brand" href="index.html">
+        <span class="brand-dot" aria-hidden="true"></span>
+        <span>Indra Setu</span>
+        <small>ORIGO LABS</small>
+      </a>
+      <nav class="links" aria-label="Primary">
+        <a href="index.html">Overview</a>
+        <a href="index.html#demo">Demo Video</a>
+        <a href="models.html">Local Model (HF)</a>
+        <a href="docs.html" aria-current="page">Documentation</a>
+        <a href="https://github.com/Artyfowl1710/indra_Origo-Labs/releases/tag/v2.0.1-setu">Releases</a>
+        <a href="https://github.com/Artyfowl1710/indra_Origo-Labs">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="hero" style="padding-bottom:20px;">
+      <span class="eyebrow">Documentation Hub &middot; v2.0.1-setu</span>
+      <h1>Everything you need to run and extend <span class="grad">Indra Setu</span>.</h1>
+      <p class="lead">
+        Complete manuals written directly against the live codebase, including Mermaid architecture diagrams, permissions, local model setup, and Nexus &amp; Proof verification.
+      </p>
+    </section>
+
+    <section>
+      <h2>User &amp; Setup Guides</h2>
+      <div class="grid">
+        <div class="card">
+          <h3>User Guide</h3>
+          <p>Every tab in the Electron app: Home, Chat, Knowledge Studio, Peers, Permissions, Models, Auto Routing, Audit, and Artifacts.</p>
+          <p style="margin-top:12px;"><a href="https://github.com/Artyfowl1710/indra_Origo-Labs/blob/main/docs/USER_GUIDE.md">Open USER_GUIDE.md &rarr;</a></p>
+        </div>
+        <div class="card">
+          <h3>Local Models &amp; Setup</h3>
+          <p>Configure <code>llama.cpp</code> with <code>indra-k2-horizon-3.7b-v2-Q4_K_M.gguf</code>, Ollama, Requesty, Cloudflare Workers AI (Free Plan), OpenRouter, and VS Code.</p>
+          <p style="margin-top:12px;"><a href="https://github.com/Artyfowl1710/indra_Origo-Labs/blob/main/docs/LOCAL_MODELS_AND_SETUP.md">Open LOCAL_MODELS_AND_SETUP.md &rarr;</a></p>
+        </div>
+        <div class="card">
+          <h3>Security &amp; Permissions</h3>
+          <p>Ask, Allow for Me, Turbo Mode, Block web, SQL-enforced Org RBAC, ContentGuard taint screening, and the Ed25519 audit chain.</p>
+          <p style="margin-top:12px;"><a href="https://github.com/Artyfowl1710/indra_Origo-Labs/blob/main/docs/SECURITY_AND_PERMISSIONS.md">Open SECURITY_AND_PERMISSIONS.md &rarr;</a></p>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <h2>Engineering &amp; Verification</h2>
+      <div class="grid">
+        <div class="card">
+          <h3>Architecture</h3>
+          <p>Process boundaries across Electron, local runtime, FastAPI gateway, loop guardrails, and SQLite state stores.</p>
+          <p style="margin-top:12px;"><a href="https://github.com/Artyfowl1710/indra_Origo-Labs/blob/main/docs/ARCHITECTURE.md">Open ARCHITECTURE.md &rarr;</a></p>
+        </div>
+        <div class="card">
+          <h3>Modules &amp; Code Map</h3>
+          <p>Exact ownership of every directory across <code>origo-desktop/</code>, <code>origo_runtime/</code>, <code>indra/SIH-26/hermes-agent/</code>, <code>skills/</code>, and <code>packaging/</code>.</p>
+          <p style="margin-top:12px;"><a href="https://github.com/Artyfowl1710/indra_Origo-Labs/blob/main/docs/MODULES_AND_CODE_MAP.md">Open MODULES_AND_CODE_MAP.md &rarr;</a></p>
+        </div>
+        <div class="card">
+          <h3>Nexus &amp; Proof</h3>
+          <p>Local-to-cloud scheduler pipeline, Dual-Brain Builder + Skeptic Verifier, Failure Museum, and SHA-256 Proof Cards.</p>
+          <p style="margin-top:12px;"><a href="https://github.com/Artyfowl1710/indra_Origo-Labs/blob/main/docs/NEXUS_AND_PROOF.md">Open NEXUS_AND_PROOF.md &rarr;</a></p>
+        </div>
+        <div class="card">
+          <h3>Release Notes (v2.0.1-setu)</h3>
+          <p>Full changelog covering the path-doubling fix, thinking mode control, Cloudflare HTTP 405 check, PR #35 HomePage redesign, and known limits.</p>
+          <p style="margin-top:12px;"><a href="https://github.com/Artyfowl1710/indra_Origo-Labs/blob/main/docs/RELEASE_NOTES_SETU.md">Open RELEASE_NOTES_SETU.md &rarr;</a></p>
+        </div>
+        <div class="card">
+          <h3>Demo Video (MP4)</h3>
+          <p>Full walkthrough video hosted on the <code>v2.0.1-setu</code> GitHub Release for crisp playback and direct download.</p>
+          <p style="margin-top:12px;"><a href="index.html#demo">Watch Demo Video &rarr;</a></p>
+        </div>
+        <div class="card">
+          <h3>Hugging Face Model Card</h3>
+          <p>Download <code>indra-k2-horizon-3.7b-v2-Q4_K_M.gguf</code>, training summary, eval metrics, and recommended flags.</p>
+          <p style="margin-top:12px;"><a href="https://huggingface.co/Mihir1729/indra-k2-horizon-3.7b-v2-GGUF">Open Hugging Face &rarr;</a></p>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <h2>Recommended Cloud &amp; Reasoning Configuration</h2>
+      <div class="card">
+        <p>To prevent runaway thinking tokens and mid-tool-call output truncation on reasoning models (Requesty, Cloudflare Workers AI, and custom OpenAI-compatible endpoints), set these keys in <code>data/indra-auto-home/config.yaml</code>:</p>
+        <pre><code>model:
+  max_tokens: 16384
+
+agent:
+  reasoning_effort: low
+
+providers:
+  requesty:
+    models:
+      nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:
+        supports_vision: false
+        supports_reasoning: true
+  cloudflare-workers-ai:
+    discover_models: false
+    models:
+      '@cf/qwen/qwen3.8-27b':
+        supports_vision: true
+        supports_reasoning: true
+        context_length: 262144
+      '@cf/openai/gpt-oss-120b':
+        supports_vision: false
+        supports_reasoning: true
+        context_length: 128000</code></pre>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container footer-row">
+      <span>Indra Setu &middot; Origo Labs &middot; MIT License</span>
+      <span><a href="index.html">&larr; Back to Overview</a></span>
+    </div>
+  </footer>
+</body>
+</html>
